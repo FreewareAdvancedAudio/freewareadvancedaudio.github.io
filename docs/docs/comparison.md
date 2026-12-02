@@ -153,4 +153,4 @@ Check the license shipped with the exact version you use.
 | FLAC | Xiph.Org describes [FLAC as royalty-free](https://xiph.org/flac/). |
 | ALAC | Apple released the [source](https://macosforge.github.io/alac/) under Apache 2.0 in 2011. Check patent terms for your use. |
 
-These profile distinctions apply across implementations, including FFmpeg. Patent applicability depends on jurisdiction and implementation. See the [Via Licensing Alliance AAC program](https://www.via-la.com/licensing-programs/aac/) for current HE-AAC v2 and xHE-AAC licensing information. This page is not legal advice.
+These profile distinctions apply across implementations, including FFmpeg. Patent applicability depends on jurisdiction and implementation. See the [Via Licensing Alliance AAC program](https://www.via-la.com/licensing-programs/aac/) and its [AAC patent list](https://www.via-la.com/licensing-programs/aac/#patent-list) for current HE-AAC v2 and xHE-AAC licensing information and listed patents. This page is not legal advice.
