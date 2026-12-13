@@ -16,12 +16,14 @@ Download the Windows release packages from the [releases page](https://github.co
 Install using Homebrew on macOS:
 
 ```bash
-# Install FAAC AAC Encoder
+# Install the current FAAC 3.0 suite (encoder, decoder, MP4 tools and CLIs)
 brew install faac
 
-# Install the decoder package available in Homebrew (check its version)
+# Install the legacy FAAD2 compatibility shim (GPL v2+, for reverse dependencies)
 brew install faad2
 ```
+
+`faac` is the full FAAC 3.0 suite (libfaac, libfaad3, libfaam, libfaar, and the `faac`, `faad`, `faam` and `faar` tools). `faad2` is the GPL v2+ compatibility shim; for new projects use `faac` (LGPL v2.1+). See [Which version did I get?](#which-version-did-i-get).
 
 ---
 
