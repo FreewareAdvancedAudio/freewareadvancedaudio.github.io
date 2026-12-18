@@ -52,13 +52,21 @@
                 {{ formatFileSize(selectedFile.size) }} · {{ selectedFile.name.split('.').pop()?.toUpperCase() || 'Audio' }}
               </span>
               <span class="metadata-chip">
+                <span class="metadata-label">Decoder</span>
+                {{ sourceDecoder === 'faad' ? 'FAAD' : 'Browser' }}
+              </span>
+              <span class="metadata-chip">
                 <span class="metadata-label">Audio</span>
-                <template v-if="decodedAudio">{{ formatSampleRate(decodedAudio.sampleRate) }} · {{ formatChannelLayout(decodedAudio.channels) }} · {{ decodedAudio.bitDepth }}-bit</template>
-                <template v-else>{{ isDecoding ? 'Decoding audio…' : 'Preparing audio…' }}</template>
+                <template v-if="decodedAudio">{{ decodedAudio.codec ? decodedAudio.codec + ' · ' : '' }}{{ formatSampleRate(decodedAudio.sampleRate) }} · {{ formatChannelLayout(decodedAudio.channels) }} · {{ decodedAudio.bitDepth }}-bit</template>
+                <template v-else-if="isDecoding">Decoding audio… {{ progress }}%</template>
+                <template v-else-if="decodeError"><span class="decode-error-inline">{{ decodeError }}</span></template>
+                <template v-else>Preparing audio…</template>
               </span>
             </div>
           </div>
         </div>
+
+        <div v-if="decodeError" class="decode-error" role="alert"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{ decodeError }}</div>
 
         <div v-if="originalAudioUrl" class="result-player-fullwidth">
           <WaveformPlayer
@@ -130,7 +138,7 @@
       </div>
 
       <details class="advanced-settings" v-if="selectedFile">
-        <summary>More settings <span>{{ rateControl.toUpperCase() }} · {{ objectType === 'auto' ? 'Auto profile' : objectType === 'lc' ? 'AAC-LC' : 'HE-AAC v1' }} · {{ resampleMode === 'auto' ? 'Auto rate' : resampleMode === 'keep' ? 'Keep rate' : formatSampleRate(resampleHz) }}</span></summary>
+        <summary>More settings <span>{{ rateControl.toUpperCase() }} · {{ objectType === 'auto' ? 'Auto profile' : objectType === 'lc' ? 'AAC-LC' : 'HE-AAC v1' }} · {{ resampleMode === 'auto' ? 'Auto rate' : resampleMode === 'keep' ? 'Keep rate' : formatSampleRate(resampleHz) }} · {{ decoderMode === 'faad' ? 'FAAD' : 'Browser' }}</span></summary>
         <div class="controls-grid">
           <div class="control-group">
             <label class="control-label" for="rate-control">Rate control</label>
@@ -202,7 +210,21 @@
       <!-- Encoded Audio Results -->
       <p class="visually-hidden" aria-live="polite" aria-atomic="true">{{ resultAnnouncement }}</p>
       <div class="results-section" v-if="results.length > 0">
-        <h4 class="results-title"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Encoded M4A Output</h4>
+        <div class="results-header">
+          <h4 class="results-title"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Encoded M4A Output</h4>
+          <div class="decoder-toggle-wrap">
+            <span class="decoder-toggle-label">Decode with</span>
+            <div class="decoder-toggle" role="group" aria-label="AAC decoder">
+            <button v-for="mode in decoderOptions" :key="mode.value" type="button"
+              class="decoder-toggle-btn" :class="{ active: decoderMode === mode.value }"
+              :aria-pressed="decoderMode === mode.value"
+              :disabled="isProcessing || isDecoding"
+              @click="setDecoderMode(mode.value)">
+              {{ mode.label }}
+            </button>
+            </div>
+          </div>
+        </div>
         <div class="result-card" v-for="item in results" :key="item.id">
           <!-- Card Header: Title & Meta Chips -->
           <div class="result-card-header">
@@ -275,7 +297,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import WaveformPlayer from './WaveformPlayer.vue'
 import AudioProcessorWorker from '../utils/audio-processor.worker.js?worker'
-import { computeWaveformPeaksFromPcm, computeWaveformPeaksFromAudioBuffer } from '../utils/waveform.js'
+import { computeWaveformPeaksFromPcm, computeWaveformPeaksFromAudioBuffer, computeWaveformPeaksFromPlanar } from '../utils/waveform.js'
 import { createSmoothProgress } from '../utils/progress.js'
 
 const fileInput = ref(null)
@@ -332,10 +354,17 @@ const customRates = computed(() => {
   return [48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000].filter(rate => rate < source)
 })
 const isProcessing = ref(false)
+const decoderMode = ref('faad')
+const sourceDecoder = ref('browser')
+const decoderOptions = [
+  { value: 'browser', label: 'Browser' },
+  { value: 'faad', label: 'FAAD', hint: 'AAC only' },
+]
 const progress = ref(0)
 // Bumped at each phase start so the button's fill element is re-created at 0 (abrupt reset, smooth climb)
 const progressRunId = ref(0)
 const statusMessage = ref('')
+const decodeError = ref('')
 const smoothProgress = createSmoothProgress((val) => {
   progress.value = val
 })
@@ -397,6 +426,13 @@ function runAudioProcessorTask(type, payload, transfer = [], onProgress = null) 
 
 const maxQuantQuality = computed(() => objectType.value === 'he-v1' ? 75 : 5000)
 const qualityPresets = computed(() => [20, 30, 40, 50, 60, 75, 100, 150, 200, 300, 500, 800].filter(value => value <= maxQuantQuality.value))
+
+// FAAD only decodes AAC streams; everything else stays with the browser.
+const isAacSource = computed(() => {
+  const name = selectedFile.value?.name.toLowerCase() || ''
+  if (/\.(m4a|mp4|aac|adts)$/.test(name)) return true
+  return Boolean(selectedFile.value?.aacSource)
+})
 
 // Keep the chosen custom rate valid for the loaded file (it must stay below the input rate).
 watch(customRates, rates => {
@@ -523,8 +559,46 @@ function selectFile(file) {
   referenceMaxRms.value = 0.001
   decodedAudio.value = null
   statusMessage.value = ''
+  decodeError.value = ''
   const request = ++decodeRequest
   void decodeSelectedFile(file, request)
+}
+
+// Live toggle: switching the decoder re-decodes the current source. Non-AAC
+// sources are always browser-decoded, so the setting only affects the AAC
+// output decode and no re-decode is needed.
+async function setDecoderMode(mode) {
+  if (decoderMode.value === mode || !selectedFile.value || isProcessing.value) return
+  const wasPlaying = activeTrackId.value === 'original'
+  const resumeTime = sharedPlaybackTime.value
+  decoderMode.value = mode
+  if (!isAacSource.value) {
+    statusMessage.value = 'The source stays browser-decoded; FAAD decodes the AAC output.'
+    return
+  }
+  activeTrackId.value = ''
+  sharedPlaybackStartTime.value = null
+  sharedLoopRegion.value = { start: 0, end: null, repeat: false }
+  if (originalAudioUrl.value) {
+    URL.revokeObjectURL(originalAudioUrl.value)
+    originalAudioUrl.value = null
+  }
+  originalPeaks.value = []
+  referenceMaxRms.value = 0.001
+  decodedAudio.value = null
+  statusMessage.value = ''
+  decodeError.value = ''
+  const request = ++decodeRequest
+  await decodeSelectedFile(selectedFile.value, request)
+  if (request !== decodeRequest || !decodedAudio.value) return
+  // Restore the playhead so the A/B comparison stays at the same spot.
+  const t = Math.min(resumeTime, decodedAudio.value.duration || resumeTime)
+  sharedPlaybackTime.value = t
+  if (wasPlaying) {
+    activeTrackId.value = 'original'
+    originalPlayerRef.value?.seek?.(t)
+    originalPlayerRef.value?.play?.()
+  }
 }
 
 function isReferenceMatch(refId) {
@@ -616,6 +690,24 @@ function formatDuration(seconds) {
   return `${minutes}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 }
 
+// Human-readable codec names for the audio chip.
+function faadCodecLabel(objectType) {
+  if (objectType === 5) return 'HE-AAC v1'
+  if (objectType === 29) return 'HE-AAC v2'
+  if (objectType === 2) return 'AAC-LC'
+  return 'AAC'
+}
+
+function sourceCodecLabel(file) {
+  const name = (file?.name || '').toLowerCase()
+  if (/\.(m4a|mp4|aac|adts)$/.test(name)) return 'AAC'
+  if (/\.flac$/.test(name)) return 'FLAC'
+  if (/\.(wav|wave)$/.test(name)) return 'PCM'
+  if (/\.ogg$/.test(name)) return 'Ogg'
+  if (/\.mp3$/.test(name)) return 'MP3'
+  return ''
+}
+
 function parseAudioHeader(arrayBuffer) {
   if (!arrayBuffer || arrayBuffer.byteLength < 12) return { sampleRate: null, bitDepth: null }
   const view = new DataView(arrayBuffer)
@@ -687,6 +779,16 @@ function audioBufferToFloat32(audioBuffer) {
 
 // Decode an encoded M4A and compute its waveform peaks relative to the reference track
 async function extractWaveformFromM4a(buffer, refMaxRms = 0.001, sliceCount = 360) {
+  // Decode the encoded output with the selected decoder so both cards stay comparable.
+  if (decoderMode.value === 'faad') {
+    try {
+      const result = await decodeWithFaadWorker(new Uint8Array(buffer).slice())
+      const planar = splitPlanar(new Float32Array(result.pcmBuffer), result.channels)
+      return computeWaveformPeaksFromPlanar(planar, refMaxRms, sliceCount)
+    } catch {
+      // FAAD could not decode the output; fall back to the browser decoder.
+    }
+  }
   const AudioContextClass = window.AudioContext || window.webkitAudioContext
   if (!AudioContextClass) return []
   const tempCtx = new AudioContextClass()
@@ -727,10 +829,166 @@ async function readFileWithProgress(file, onProgress) {
   })
 }
 
+// Run the FAAD WASM worker on raw bytes; resolves with { pcmBuffer, channels, sampleRate, ... }.
+async function decodeWithFaadWorker(fileBytes, onProgress = null) {
+  const workerUrl = new URL(withBase('/wasm/faad-worker.js'), window.location.origin).href
+  const faadWorker = new Worker(workerUrl)
+  try {
+    return await new Promise((resolve, reject) => {
+      faadWorker.onmessage = (e) => {
+        const msg = e.data
+        if (msg.type === 'progress') {
+          if (onProgress) onProgress(msg)
+        } else if (msg.type === 'complete') {
+          resolve(msg)
+        } else if (msg.type === 'error') {
+          reject(new Error(msg.message))
+        }
+      }
+      faadWorker.onerror = () => reject(new Error('The FAAD decoder worker could not start.'))
+      faadWorker.postMessage({ fileBytes }, [fileBytes])
+    })
+  } finally {
+    faadWorker.terminate()
+  }
+}
+
+// Split interleaved float PCM into planar Float32Arrays.
+function splitPlanar(pcm, channels) {
+  const planar = []
+  for (let ch = 0; ch < channels; ch++) {
+    const out = new Float32Array(pcm.length / channels)
+    for (let i = 0; i < out.length; i++) out[i] = pcm[i * channels + ch]
+    planar.push(out)
+  }
+  return planar
+}
+
+// Decode the source with the FAAD WASM module instead of the browser. Returns
+// the same decodedAudio shape as the browser path.
+async function decodeWithFaad(file, request) {
+  isDecoding.value = true
+  progressRunId.value++
+  smoothProgress.reset(0)
+  statusMessage.value = 'Reading audio file...'
+  try {
+    const fileBuffer = await readFileWithProgress(file, (ratio) => {
+      if (request === decodeRequest) {
+        smoothProgress.set(Math.round(ratio * 30))
+      }
+    })
+    if (request !== decodeRequest) return
+
+    smoothProgress.set(35)
+    statusMessage.value = 'Decoding with FAAD...'
+    const result = await decodeWithFaadWorker(fileBuffer, (msg) => {
+      if (request === decodeRequest) {
+        smoothProgress.set(35 + Math.round((msg.progress / 100) * 40))
+        statusMessage.value = msg.status
+      }
+    })
+    if (request !== decodeRequest) return
+
+    smoothProgress.set(80)
+    statusMessage.value = 'Processing PCM and waveform in background...'
+
+    let pcmData = new Float32Array(result.pcmBuffer)
+    const channels = result.channels
+    const sampleRate = result.sampleRate
+    const duration = pcmData.length / channels / sampleRate
+
+    // Split interleaved PCM into planar channels for the shared processor worker.
+    const channelBuffers = splitPlanar(pcmData, channels).map(planar => planar.buffer)
+
+    let workerRes
+    let peaks
+    let maxRms
+    let wavBlob
+    try {
+      workerRes = await runAudioProcessorTask(
+        'processDecodedAudio',
+        {
+          channelBuffers,
+          sampleRate,
+          sampleFormat: 'float',
+          sliceCount: 360,
+        },
+        channelBuffers,
+        (progressInfo) => {
+          if (request === decodeRequest) {
+            const pipelineProgress = Math.round(80 + (progressInfo.progress / 100) * 18)
+            smoothProgress.set(pipelineProgress)
+            if (progressInfo.status) {
+              statusMessage.value = progressInfo.status
+            }
+          }
+        }
+      )
+      if (request !== decodeRequest) return
+      pcmData = new Float32Array(workerRes.pcmBuffer)
+      peaks = workerRes.peaks
+      maxRms = workerRes.maxRms
+      wavBlob = new Blob([workerRes.wavBuffer], { type: 'audio/wav' })
+    } catch (workerErr) {
+      // Fallback in case worker processing is unsupported
+      if (request !== decodeRequest) return
+      const res = computeWaveformPeaksFromPcm(pcmData, channels, 'float', 360)
+      peaks = res.peaks
+      maxRms = res.maxRms
+      wavBlob = null
+    }
+
+    originalPeaks.value = peaks
+    referenceMaxRms.value = maxRms
+
+    decodedAudio.value = {
+      pcmData,
+      sampleFormat: 'float',
+      bitDepth: 32,
+      sampleRate,
+      channels,
+      duration,
+      codec: faadCodecLabel(result.objectType),
+      sourceM4a: undefined,
+    }
+    if (originalAudioUrl.value) URL.revokeObjectURL(originalAudioUrl.value)
+    originalAudioUrl.value = wavBlob ? URL.createObjectURL(wavBlob) : ''
+
+    sourceDecoder.value = 'faad'
+    smoothProgress.set(100)
+    statusMessage.value = 'Audio decoded with FAAD and ready to encode.'
+  } catch (err) {
+    if (request === decodeRequest) throw err
+  } finally {
+    if (request === decodeRequest) {
+      isDecoding.value = false
+    }
+  }
+}
+
 async function decodeSelectedFile(file, request) {
+  if (decoderMode.value === 'faad' && isAacSource.value) {
+    try {
+      await decodeWithFaad(file, request)
+      return
+    } catch (err) {
+      if (request !== decodeRequest) return
+      // Transparent fallback: FAAD is an optional comparison path; never strand the user.
+      // The selection stays on FAAD so the encoded AAC output is still decoded with it.
+      decodeError.value = ''
+      statusMessage.value = 'FAAD could not decode this file; using the browser decoder.'
+      await decodeBrowserDecode(file, request, 'FAAD could not decode this file — using the browser decoder for the source.')
+      return
+    }
+  }
+  await decodeBrowserDecode(file, request)
+}
+
+async function decodeBrowserDecode(file, request, fallbackNote = '') {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext
   if (!AudioContextClass) {
-    statusMessage.value = 'This browser does not provide audio decoding.'
+    decodeError.value = 'This browser does not provide audio decoding.'
+    statusMessage.value = decodeError.value
     return
   }
   isDecoding.value = true
@@ -854,15 +1112,22 @@ async function decodeSelectedFile(file, request) {
       sampleRate,
       channels,
       duration,
+      codec: sourceCodecLabel(file),
       sourceM4a,
     }
     if (originalAudioUrl.value) URL.revokeObjectURL(originalAudioUrl.value)
     originalAudioUrl.value = wavBlob ? URL.createObjectURL(wavBlob) : ''
 
+    sourceDecoder.value = 'browser'
     smoothProgress.set(100)
-    statusMessage.value = 'Audio decoded and ready to encode.'
+    statusMessage.value = fallbackNote
+      ? `Audio decoded and ready to encode. ${fallbackNote}`
+      : 'Audio decoded and ready to encode.'
   } catch (err) {
-    if (request === decodeRequest) statusMessage.value = 'Could not decode this audio: ' + err.message
+    if (request === decodeRequest) {
+      decodeError.value = 'Could not decode this audio: ' + err.message
+      statusMessage.value = decodeError.value
+    }
   } finally {
     if (request === decodeRequest) {
       isDecoding.value = false
@@ -1080,6 +1345,23 @@ async function startEncoding() {
 .demo-error {
   flex-basis: 100%;
   text-align: center;
+  color: #fca5a5;
+}
+
+.decode-error {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #fca5a5;
+  font-size: 0.85rem;
+  background: rgba(252, 165, 165, 0.08);
+  border: 1px solid rgba(252, 165, 165, 0.25);
+  border-radius: 8px;
+  padding: 0.55rem 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.decode-error-inline {
   color: #fca5a5;
 }
 
@@ -1387,13 +1669,65 @@ async function startEncoding() {
   padding-top: 1rem;
 }
 
+.results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem 0;
+  flex-wrap: wrap;
+}
+
 .results-title {
   font-size: 1rem;
-  margin: 0 0 0.75rem 0;
+  margin: 0;
   color: #34d399;
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+.decoder-toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.decoder-toggle-label {
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
+.decoder-toggle {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.46);
+}
+
+.decoder-toggle-btn {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #cbd5e1;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.2rem 0.6rem;
+  touch-action: manipulation;
+}
+
+.decoder-toggle-btn.active {
+  background: #10b981;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.decoder-toggle-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .result-card {

@@ -22,7 +22,9 @@ RUN echo "[binaries]" > /build/emscripten.cross && \
     echo "system = 'emscripten'" >> /build/emscripten.cross && \
     echo "cpu_family = 'wasm32'" >> /build/emscripten.cross && \
     echo "cpu = 'wasm32'" >> /build/emscripten.cross && \
-    echo "endian = 'little'" >> /build/emscripten.cross
+    echo "endian = 'little'" >> /build/emscripten.cross && \
+    echo "[built-in options]" >> /build/emscripten.cross && \
+    echo "c_args = ['-msimd128']" >> /build/emscripten.cross
 
 # Build libfaac WASM
 RUN cd /build/faac_src && \
@@ -30,12 +32,19 @@ RUN cd /build/faac_src && \
       -Ddefault_library=static -Ddecoder=false -Dfrontend=false && \
     ninja -C build_wasm libfaac/libfaac.a libfaam/libfaam.a libfaar/libfaar.a
 
+# Build libfaad WASM (decoder module for the playground's FAAD decode option)
+RUN cd /build/faac_src && \
+    meson setup build_wasm_dec --cross-file /build/emscripten.cross \
+      -Ddefault_library=static -Ddecoder=true -Dfrontend=false -Dencoder=false && \
+    ninja -C build_wasm_dec libfaad/libfaad3.a libfaam/libfaam.a
+
 COPY scripts/wasm-api.c /build/wasm-api.c
+COPY scripts/wasm-decoder.c /build/wasm-decoder.c
 
 # Compile Emscripten JS/WASM FAAC output module
 RUN mkdir -p /build/out_wasm && \
     LIBS=$(find /build/faac_src/build_wasm -name "*.a" | sort | tr '\n' ' ') && \
-    emcc -O2 /build/wasm-api.c \
+    emcc -O2 -msimd128 /build/wasm-api.c \
       /build/faac_src/frontend/mp4write.c \
       /build/faac_src/frontend/cli_io.c \
       -Wl,--start-group $LIBS -Wl,--end-group \
@@ -47,6 +56,19 @@ RUN mkdir -p /build/out_wasm && \
       -s FORCE_FILESYSTEM=1 \
       -s MODULARIZE=1 -s EXPORT_NAME="FAACModule" \
       -o /build/out_wasm/faac.js
+
+# Compile Emscripten JS/WASM FAAD decoder module
+RUN mkdir -p /build/out_wasm && \
+    DECLIBS=$(find /build/faac_src/build_wasm_dec -name "*.a" | sort | tr '\n' ' ') && \
+    emcc -O2 -msimd128 /build/wasm-decoder.c /build/faac_src/frontend/encoder_quirks.c \
+      -Wl,--start-group $DECLIBS -Wl,--end-group \
+      -I/build/faac_src -I/build/faac_src/include -I/build/faac_src/frontend -I/build/faac_src/common \
+      -s EXPORTED_FUNCTIONS='["_wasm_decoder_open","_wasm_decoder_close","_wasm_decoder_decode","_wasm_decoder_done","_wasm_decoder_object_type","_wasm_decoder_sample_rate","_wasm_decoder_channels","_wasm_decoder_frame_samples","_wasm_decoder_max_output_bytes","_wasm_decoder_error","_wasm_decoder_version","_malloc","_free"]' \
+      -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","getValue","setValue","UTF8ToString","stringToUTF8","HEAPU8","HEAPF32"]' \
+      -s ALLOW_MEMORY_GROWTH=1 \
+      -s ALLOW_TABLE_GROWTH=1 \
+      -s MODULARIZE=1 -s EXPORT_NAME="FAADModule" \
+      -o /build/out_wasm/faad.js
 
 # Development stage
 FROM node:24-slim AS app

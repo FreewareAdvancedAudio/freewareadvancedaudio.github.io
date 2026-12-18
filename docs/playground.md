@@ -26,6 +26,7 @@ Open **More settings** for these. The defaults suit most files.
 - **Rate control:** *ABR* aims for an average bitrate. *CBR* holds the bitrate constant. *VBR* sets a quality level and lets the size vary.
 - **AAC profile:** *Auto* picks for you. *AAC-LC* plays everywhere. *HE-AAC v1* targets low bitrates but isn't supported by every player.
 - **Sample rate:** *Auto* lowers sources above 48 kHz to 48 or 44.1 kHz with ABR or CBR, except with HE-AAC v1. With AAC-LC at low bitrates it also drops 44.1 and 48 kHz sources to 32 kHz. *Keep* uses the input's rate. *Custom* picks a lower rate.
+- **Decode with** (next to the encoded output): *FAAD* (default) keeps the encoded channel layout and the correlated-noise mark; *Browser* decoders may downmix or ignore it. Non-AAC sources use the browser.
 
 ## What the output keeps {data-icon="tags"}
 
