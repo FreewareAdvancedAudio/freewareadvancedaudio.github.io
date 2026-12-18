@@ -138,7 +138,7 @@
       </div>
 
       <details class="advanced-settings" v-if="selectedFile">
-        <summary>More settings <span>{{ rateControl.toUpperCase() }} · {{ objectType === 'auto' ? 'Auto profile' : objectType === 'lc' ? 'AAC-LC' : 'HE-AAC v1' }} · {{ resampleMode === 'auto' ? 'Auto rate' : resampleMode === 'keep' ? 'Keep rate' : formatSampleRate(resampleHz) }} · {{ decoderMode === 'faad' ? 'FAAD' : 'Browser' }}</span></summary>
+        <summary>More settings <span>{{ rateControl.toUpperCase() }} · {{ objectType === 'auto' ? 'Auto profile' : objectType === 'lc' ? 'AAC-LC' : 'HE-AAC v1' }} · {{ resampleMode === 'auto' ? 'Auto rate' : resampleMode === 'keep' ? 'Keep rate' : formatSampleRate(resampleHz) }}</span></summary>
         <div class="controls-grid">
           <div class="control-group">
             <label class="control-label" for="rate-control">Rate control</label>
@@ -578,7 +578,6 @@ async function setDecoderMode(mode) {
   }
   activeTrackId.value = ''
   sharedPlaybackStartTime.value = null
-  sharedLoopRegion.value = { start: 0, end: null, repeat: false }
   if (originalAudioUrl.value) {
     URL.revokeObjectURL(originalAudioUrl.value)
     originalAudioUrl.value = null
