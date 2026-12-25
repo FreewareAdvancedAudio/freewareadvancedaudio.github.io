@@ -105,4 +105,4 @@ ARG SITE_BASE_PATH=/
 ARG SITE_ORIGIN=https://freewareadvancedaudio.github.io
 ENV SITE_BASE_PATH=$SITE_BASE_PATH SITE_ORIGIN=$SITE_ORIGIN
 
-RUN node scripts/test-wasm-converter.cjs docs/public/wasm && npm test && npm run docs:build
+RUN node scripts/test-wasm-converter.cjs docs/public/wasm && node scripts/test-wasm-decoder.cjs docs/public/wasm && npm test && npm run docs:build

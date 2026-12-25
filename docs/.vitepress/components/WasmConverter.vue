@@ -781,11 +781,13 @@ async function extractWaveformFromM4a(buffer, refMaxRms = 0.001, sliceCount = 36
   // Decode the encoded output with the selected decoder so both cards stay comparable.
   if (decoderMode.value === 'faad') {
     try {
-      const result = await decodeWithFaadWorker(new Uint8Array(buffer).slice())
+      // The worker call transfers (detaches) its ArrayBuffer, so hand it a copy.
+      const result = await decodeWithFaadWorker(buffer.slice(0))
       const planar = splitPlanar(new Float32Array(result.pcmBuffer), result.channels)
       return computeWaveformPeaksFromPlanar(planar, refMaxRms, sliceCount)
-    } catch {
+    } catch (err) {
       // FAAD could not decode the output; fall back to the browser decoder.
+      console.warn('FAAD output decode failed; using the browser decoder.', err)
     }
   }
   const AudioContextClass = window.AudioContext || window.webkitAudioContext
@@ -880,6 +882,9 @@ async function decodeWithFaad(file, request) {
 
     smoothProgress.set(35)
     statusMessage.value = 'Decoding with FAAD...'
+    // The worker call detaches fileBuffer, so keep a copy of M4A sources for tag carry-over.
+    const isM4aSource = fileBuffer.byteLength > 12 && String.fromCharCode(...new Uint8Array(fileBuffer, 4, 4)) === 'ftyp'
+    const sourceM4a = isM4aSource ? fileBuffer.slice(0) : undefined
     const result = await decodeWithFaadWorker(fileBuffer, (msg) => {
       if (request === decodeRequest) {
         smoothProgress.set(35 + Math.round((msg.progress / 100) * 40))
@@ -948,7 +953,7 @@ async function decodeWithFaad(file, request) {
       channels,
       duration,
       codec: faadCodecLabel(result.objectType),
-      sourceM4a: undefined,
+      sourceM4a,
     }
     if (originalAudioUrl.value) URL.revokeObjectURL(originalAudioUrl.value)
     originalAudioUrl.value = wavBlob ? URL.createObjectURL(wavBlob) : ''
@@ -974,6 +979,7 @@ async function decodeSelectedFile(file, request) {
       if (request !== decodeRequest) return
       // Transparent fallback: FAAD is an optional comparison path; never strand the user.
       // The selection stays on FAAD so the encoded AAC output is still decoded with it.
+      console.warn('FAAD source decode failed; using the browser decoder.', err)
       decodeError.value = ''
       statusMessage.value = 'FAAD could not decode this file; using the browser decoder.'
       await decodeBrowserDecode(file, request, 'FAAD could not decode this file — using the browser decoder for the source.')
