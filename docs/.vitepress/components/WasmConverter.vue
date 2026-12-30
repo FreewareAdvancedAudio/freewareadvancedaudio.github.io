@@ -694,6 +694,7 @@ function faadCodecLabel(objectType) {
   if (objectType === 5) return 'HE-AAC v1'
   if (objectType === 29) return 'HE-AAC v2'
   if (objectType === 2) return 'AAC-LC'
+  if (objectType === 42) return 'xHE-AAC'
   return 'AAC'
 }
 
