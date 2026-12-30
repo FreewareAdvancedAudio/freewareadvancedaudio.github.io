@@ -1,160 +1,315 @@
 ---
 title: "AAC on ESP32: Encoder and Decoder Guide"
-description: "Run FAAC encoding and FAAD decoding in real time on ESP32 and ESP32-S3. See which chip handles HE-AAC v2 and 5.1, RAM costs, PSRAM needs and build sizes."
+description: "Run FAAC encoding and FAAD decoding in real time on ESP32 and ESP32-S3: ESP-IDF setup, AAC-LC, HE-AAC, xHE-AAC and 5.1 speeds, RAM needs and build sizes."
 pageClass: esp32-aac-page
 ---
 
 # AAC on ESP32
 
-Two things decide what an ESP32 project can do with AAC: whether the chip has an **FPU**, and how much **internal RAM** the codec state needs. PSRAM is how you get past the second limit. A third lever is the build: every FAAC and FAAD feature is optional, so an AAC-LC-only decoder is 28.8 KB of flash and the encoder starts at 37.4 KB. See [Trim the build](#trim-the-build).
-
-- **ESP32-S3 with PSRAM** is the board to pick. It runs every path tested here: decode through HE-AAC v2, encode through HE-AAC v2, and 5.1 encode.
-- **Classic ESP32 without PSRAM** decodes AAC-LC and HE-AAC v1 and encodes AAC-LC and HE-AAC v1, though a stereo HE-AAC v1 encoder leaves only about 115 KB of its internal RAM for everything else. HE-AAC v2 encode does not open, and an HE-AAC v2 stream plays as its mono half-rate core.
-- **No FPU (ESP32-C6, ESP8266):** decode with Helix. FAAC encoding on the C6 is far below real time except for mono voice.
+The ESP32-S3 and the classic ESP32 encode and decode AAC-LC, HE-AAC and xHE-AAC in real time, without PSRAM. This page helps you pick a board, build the libraries with ESP-IDF, and check that they fit next to your app.
 
 ## Choose your board
 
-| Board | FPU | Plays in real time | Records in real time | What limits it |
-| :--- | :--- | :--- | :--- | :--- |
-| ESP32-S3 (240 MHz) | Yes | AAC-LC, HE-AAC v1, HE-AAC v2 | AAC-LC, HE-AAC v1, HE-AAC v2, and 5.1 with PSRAM | 5.1 needs PSRAM |
-| Classic ESP32 (240 MHz) | Yes | AAC-LC, HE-AAC v1 | AAC-LC, HE-AAC v1 | RAM: HE-AAC v2 encode does not open, and HE-AAC v2 decode falls back to the mono core |
-| ESP32-C6 (160 MHz) | No | AAC-LC, HE-AAC v1 (Helix) | Mono voice at 24 kHz and below | No FPU: FAAC runs at a fraction of real time on stereo |
-| ESP8266 (80/160 MHz) | No | AAC-LC (Helix) | None tested | No SBR, so no HE-AAC |
-
-PSRAM depends on the module, not the chip: check your board's datasheet. HE-AAC v2 encode runs at about 2× real time on the ESP32-S3 for 48 kHz stereo, which is one scenario and a rough indication, not a general figure.
-
-<Esp32Showcase view="devices" />
-
-<Esp32Showcase view="memory" />
-
-## What each feature costs in RAM
-
-The state is allocated when you open the codec. It is the same at every bitrate and sample rate.
-
-| Feature | Library | FPU | State in internal RAM |
+| You are building | Board | Profile | Watch out for |
 | :--- | :--- | :--- | :--- |
-| Decode AAC-LC | [FAAD](/docs/faad) | Yes | 49 KB |
-| Decode HE-AAC v1 | [FAAD](/docs/faad) | Yes | 98 KB |
-| Decode HE-AAC v2 (stereo) | [FAAD](/docs/faad) | Yes | 120 KB |
-| Decode, no FPU | Helix | No | about 79 KB |
-| Encode AAC-LC | [FAAC](/docs/faac) | Yes | mono 49 KB, stereo 90 KB |
-| Encode HE-AAC v1 | [FAAC](/docs/faac) | Yes | mono 83 KB, stereo 142 KB |
-| Encode HE-AAC v2 (stereo only) | [FAAC](/docs/faac) | Yes | 184 KB |
-| Encode 5.1 (6 channels) | [FAAC](/docs/faac) | Yes | about 250 KB |
+| Wi-Fi speaker, internet radio | S3 or classic ESP32 | Decode AAC-LC and HE-AAC | HE-AAC v2 takes 112 KB of heap |
+| Voice assistant, intercom, baby monitor | S3 or classic ESP32 | AAC-LC voice, or [xHE-AAC](#xhe-aac) at 16–24 kbps | |
+| Voice recorder, dashcam | S3 or classic ESP32 | Encode AAC-LC or HE-AAC v1 | |
+| Voice prompts on a panel or appliance | Any, the C6 included | Decode mono AAC-LC | On the C6, keep prompts mono at 16 or 24 kHz |
+| Surround recording or playback | ESP32-S3 | 5.1 AAC-LC | Encoding takes 179 KB of heap |
 
-- **Stack:** an encoder task used about 9 KB for AAC-LC and 9.5 KB for HE-AAC, so budget 10–14 KB. A decoder task used about 2 KB for AAC-LC and 8 KB for HE-AAC.
-- **Flash and static RAM:** with default options FAAD takes about 77 KB of flash and 69 KB of static RAM, and FAAC about 47 KB of flash (57 KB with the HE-AAC v2 encoder) and 22 KB of static RAM. Most of FAAD's footprint is optional; see [Trim the build](#trim-the-build).
-- **HE-AAC v2 support costs RAM for every HE stream.** With `-Dencoder-ps=true`, HE-AAC v1 state grows from 142 KB to 184 KB for stereo and from 83 KB to 126 KB for mono, even if you never encode v2.
-- **More channels cost nothing on stereo streams.** A 6-channel encoder build uses the same state for a stereo stream as a 2-channel build.
+Speed for 48 kHz stereo music, in times real time. 5× means about 20% of one core:
 
-## When you need PSRAM
+| Board | | AAC-LC | HE-AAC v1 | HE-AAC v2 | xHE-AAC |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| **ESP32-S3** (240 MHz) | Decode | 12.2× | 5.1× | 5.3× | 4.6× |
+| | Encode | 5.0× | 5.2× | 2.8–3.4× | 4.0× |
+| **Classic ESP32** (240 MHz) | Decode | 10.8× | 4.7× | 4.8× | 4.1× |
+| | Encode | 4.0× | 3.9× | 2.2–2.5× | 3.2× |
+| **ESP32-C6** (160 MHz, no FPU) | Decode | 0.8× | 0.2× | 0.2× | 0.2× |
+| | Encode | 0.4× | 0.2× | – | – |
 
-Compare the state size above with the internal RAM that is free in your own app, after Wi-Fi, Bluetooth and your tasks have started: `heap_caps_get_free_size(MALLOC_CAP_INTERNAL)`. If the state is close to that number, or the open call returns an out-of-memory error, move the state to PSRAM.
-
-For reference, a bare ESP32-S3 (minimal firmware, Wi-Fi and Bluetooth not started) has about 245 KB free and a bare classic ESP32 about 257 KB. Free RAM is split into regions: on the classic ESP32 the 142 KB stereo HE-AAC v1 encoder opened and ran, but the 184 KB build with HE-AAC v2 support did not open, although 257 KB was free.
-
-In practice:
-
-- **5.1 encode always needs PSRAM** on the S3: its state is about 250 KB, more than the 245 KB free.
-- **Stereo HE-AAC v2 encode** (184 KB) fits a bare S3 but leaves little for anything else. It does not open on a bare classic ESP32.
-- **Stereo HE-AAC v1 encode** (142 KB) ran on a bare classic ESP32, which leaves about 115 KB for your PCM buffers and everything else.
-- **HE-AAC v2 decode** (120 KB) ran from internal RAM on the S3. On the classic ESP32 it did not: the decoder fell back to the mono half-rate core, so check the channel count and sample rate it reports.
-- **AAC-LC decode and encode** ran from internal RAM on every board tested.
-
-Not tested: an ESP32-S3 without PSRAM, and a classic ESP32 with PSRAM-backed state.
-
-## If it doesn't fit
-
-When opening the codec returns an out-of-memory error, work down this list:
-
-1. **Encode mono, or AAC-LC.** State falls from 142 KB to 83 KB for HE-AAC v1 mono, or to 90 KB and 49 KB for AAC-LC.
-2. **Leave HE-AAC v2 out of the encoder build** unless you encode v2. It adds 42 KB to every HE stream.
-3. **Trim the decoder** ([below](#trim-the-build)). That saves static RAM, not the state above.
-4. **Put the state in PSRAM.** Both libraries let you override `AllocMemory` and `FreeMemory` at build time. For the decoder, this took HE-AAC v2 decode to 16 KB of internal RAM for 13% less speed, measured on an earlier build. For 5.1 encode, setting `CONFIG_SPIRAM_USE_MALLOC` with a small always-internal threshold left about 100 KB internal. Be aware that this moves every large `malloc` in your app.
-5. **Choose a board with more RAM.**
-
-## Trim the build
-
-The default build enables SBR, HE-AAC v2 decoding, DAB and DRC, most projects need only some of these. Encoder HE-AAC v2 is off by default and needs `-Dencoder-ps=true`. Pick the smallest build that covers what you need. Figures are libfaad and libfaac on an ESP32-S3, built for two channels, and decoded audio was identical for every stream a build still supports.
-
-**What a build changes:** options cut flash for both libraries, and some decoder options also cut static RAM. The encoder's static RAM stays at 22 KB, and what you encode decides its codec state. This table pairs each profile's flash with the codec state it needs at run time (stereo).
-
-| You need | Decoder flash | Decoder state | Encoder flash | Encoder state |
-| :--- | ---: | ---: | ---: | ---: |
-| AAC-LC | 28.8 KB | 49 KB | 37.4 KB | 90 KB |
-| AAC-LC + HE-AAC v1 | 57.2 KB | 98 KB | 47.4 KB | 142 KB |
-| AAC-LC + HE-AAC v1 + v2 | 76.7 KB | 120 KB | 57.4 KB | 184 KB |
-
-### Playing AAC (FAAD)
-
-| I need to play | Build | Flash | Static RAM |
-| :--- | :--- | :--- | :--- |
-| Everything, including HE-AAC v2 | Defaults | 76.7 KB | 68.7 KB |
-| AAC-LC and HE-AAC v1 | `-Ddecoder-ps=false -Ddecoder-dab=false -Ddecoder-drc=false` | 57.2 KB | 38.6 KB |
-| AAC-LC only | The same, plus `-Ddecoder-sbr=false` | 28.8 KB | 34.5 KB |
-
-Each switch on its own, against the defaults:
-
-| Option | Removes | Flash | Static RAM |
-| :--- | :--- | :--- | :--- |
-| `-Ddecoder-dab=false` | DAB 960/120-sample frames; ordinary 1024-sample AAC is unaffected | −4.7 KB | −13.2 KB |
-| `-Ddecoder-drc=false` | Dynamic range control | −2.9 KB | none |
-| `-Ddecoder-ps=false` | HE-AAC v2 decode; those streams play as mono | −11.8 KB | −16.9 KB |
-| `-Ddecoder-sbr=false` | All HE-AAC (also removes PS); HE streams then play as the half-rate core | −40.5 KB | −21.0 KB |
-
-### Recording AAC (FAAC)
-
-| I need to record | Build | Flash | Static RAM | Encoder state |
-| :--- | :--- | :--- | :--- | :--- |
-| AAC-LC (voice or music) | `-Dencoder-sbr=false` | 37.4 KB | 22.0 KB | mono 49 KB, stereo 90 KB |
-| Low-bitrate HE-AAC v1 | Defaults | 47.4 KB | 22.0 KB | mono 83 KB, stereo 142 KB |
-| Low-bitrate stereo HE-AAC v2 | `-Dencoder-ps=true` | 57.4 KB | 22.0 KB | stereo 184 KB |
-| 5.1 surround | `-Dmax-channels=6` as well | +0.7 KB | unchanged | about 250 KB |
-
-**Build options mostly save flash, not RAM.** The encoder's static RAM is 22 KB in every build, and the AAC-LC state is the same with or without HE-AAC compiled in. The exception is `encoder-ps`, which adds 42 KB of state to every HE-AAC stream, so leave it off unless you encode v2. Otherwise, what you encode decides RAM use: mono against stereo, and AAC-LC against HE-AAC.
+**The ESP32-C6 has no FPU**, so use FAAC and FAAD3 there for mono AAC-LC voice only: 4.1× to decode and 1.6× to encode at 24 kHz. For music, decode with [Helix](https://github.com/earlephilhower/ESP8266Audio): 8.0× for AAC-LC and 2.2× for HE-AAC v1.
 
 ## Start building
 
-1. **Build for ESP-IDF** with the FAAC and FAAD sources and the [installation guide](/docs/install).
-2. **Pick build options** from the table in [Trim the build](#trim-the-build) that matches your goal.
-3. **Feed frames or PCM.** FAAD consumes AAC frames; FAAC consumes PCM. See the [libfaad API](/docs/libfaad) and [libfaac API](/docs/libfaac).
+Tested with ESP-IDF 5.5 on an ESP32-S3 and a classic ESP32. You do not need Meson. ESP-IDF compiles FAAC from source.
 
-**ESP8266:** not ESP-IDF. Use the Helix port in [ESP8266Audio](https://github.com/earlephilhower/ESP8266Audio).
+**1. Add the source** to your project folder, at the 3.2 release:
 
-## Known limits
+```sh
+git submodule add https://github.com/FreewareAdvancedAudio/faac.git faac
+git -C faac checkout faac-3.2
+git add faac
+```
 
-- Memory figures are heap taken by the codec on a minimal firmware. Wi-Fi, Bluetooth and your own tasks draw from the same pool and were not measured.
-- Stereo HE-AAC v1 encode on the classic ESP32 was tested with a PCM buffer under 0.1 s, so its speed (at least 2.8× real time) is a lower bound.
-- 5.1 was tested as encode only. The 5.1 test input was synthesized from a stereo clip, so it is valid for memory but not for speed. 5.1 decode and an 8-channel decoder build were not measured.
-- Speed and bitrate accuracy were measured, not listening quality.
-- The Helix state figure and the 13% PSRAM speed cost come from an earlier benchmark.
+**2. Add a component** for each library you need.
+
+`components/libfaad/CMakeLists.txt`, the decoder:
+
+```cmake
+set(FAAC "${CMAKE_CURRENT_LIST_DIR}/../../faac")
+file(GLOB SRCS "${FAAC}/libfaad/*.c" "${FAAC}/common/*.c")
+
+idf_component_register(SRCS ${SRCS}
+    INCLUDE_DIRS "${FAAC}/include"
+    PRIV_INCLUDE_DIRS "${FAAC}/common")
+
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    COMMON_PREFIX=faad_ PACKAGE="faac" PACKAGE_VERSION="3.2"
+    MAX_CHANNELS=2)
+target_compile_options(${COMPONENT_LIB} PRIVATE -O2)
+```
+
+`components/libfaac/CMakeLists.txt`, the encoder:
+
+```cmake
+set(FAAC "${CMAKE_CURRENT_LIST_DIR}/../../faac")
+file(GLOB SRCS "${FAAC}/libfaac/*.c" "${FAAC}/common/*.c")
+list(FILTER SRCS EXCLUDE REGEX "quantize_sse")
+
+idf_component_register(SRCS ${SRCS}
+    INCLUDE_DIRS "${FAAC}/include"
+    PRIV_INCLUDE_DIRS "${FAAC}/common")
+
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    COMMON_PREFIX=faac_ PACKAGE="faac" PACKAGE_VERSION="3.2"
+    MAX_CHANNELS=2)
+target_compile_options(${COMPONENT_LIB} PRIVATE -O2 -Wno-enum-compare)
+```
+
+Then add `libfaad` or `libfaac` to `PRIV_REQUIRES` in `main/CMakeLists.txt`.
+
+**3. Run the chip at full speed.** ESP-IDF starts at 160 MHz with small caches. On an S3, these lines in `sdkconfig.defaults` made the codecs about 1.7 times as fast:
+
+```ini
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
+CONFIG_ESP32S3_DATA_CACHE_64KB=y
+```
+
+A classic ESP32 needs only the first two. Check that your board supports QIO flash.
+
+**4. Give the task enough stack.** Too little corrupts memory:
+
+| Task | Stack |
+| :--- | ---: |
+| Decode HE-AAC or xHE-AAC | 12 KB |
+| Decode AAC-LC, or encode any profile | 4 KB, plus what your own code needs |
+
+**5. Call the API** to [decode](/docs/libfaad) or [encode](/docs/libfaac).
+
+<details>
+<summary>Complete test program: encodes two seconds of a tone, decodes it and prints the speed</summary>
+
+`main/CMakeLists.txt`:
+
+```cmake
+idf_component_register(SRCS "main.c" PRIV_REQUIRES libfaac libfaad esp_timer)
+```
+
+`main/main.c`:
+
+```c
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "faac.h"
+#include "faad3.h"
+
+#define RATE 48000
+
+static void aac_task(void *arg)
+{
+    faac_params p;
+    faac_params_init(&p, sizeof p);
+    p.sample_rate = RATE;
+    p.channels = 2;
+    p.bit_rate = 128000;
+    p.object_type = FAAC_OBJ_LC;
+    p.stream_format = FAAC_STREAM_ADTS;
+    p.input_format = FAAC_INPUT_16BIT;
+    faac_encoder *enc = NULL;
+    faac_status es = faac_encoder_open(&p, &enc);
+
+    faad_config c;
+    faad_config_init(&c, sizeof c);
+    c.stream_format = FAAD_STREAM_ADTS;
+    c.output_format = FAAD_OUTPUT_16BIT;
+    faad_decoder *dec = NULL;
+    faad_status ds = faad_decoder_open(&c, NULL, 0, &dec);
+    if (es != FAAC_OK || ds != FAAD_OK) {
+        printf("open failed: %s, %s\n", faac_strerror(es), faad_strerror(ds));
+        vTaskDelete(NULL);
+    }
+
+    faac_encoder_info ei = { .struct_size = sizeof ei };
+    faac_encoder_get_info(enc, &ei);
+    faad_stream_info di = { .struct_size = sizeof di };
+    faad_decoder_get_info(dec, &di);
+    int16_t *in = malloc(ei.frame_samples * 2 * sizeof *in);
+    uint8_t *aac = malloc(ei.max_output_bytes);
+    int16_t *out = malloc(di.max_output_bytes);
+
+    int64_t enc_us = 0, dec_us = 0;
+    uint32_t bytes = 0, played = 0, t = 0;
+    while (t < 2 * RATE) {
+        for (uint32_t i = 0; i < ei.frame_samples; i++, t++)
+            in[2 * i] = in[2 * i + 1] = 8000 * sinf(2 * (float)M_PI * 440 * t / RATE);
+
+        uint32_t n = 0, used = 0, pcm = 0, flags = 0;
+        int64_t t0 = esp_timer_get_time();
+        faac_encoder_encode(enc, in, ei.frame_samples * 2, aac, ei.max_output_bytes, &n);
+        int64_t t1 = esp_timer_get_time();
+        if (n)
+            faad_decode_frame(dec, aac, n, &used, out, di.max_output_bytes, &pcm, &flags);
+        dec_us += esp_timer_get_time() - t1;
+        enc_us += t1 - t0;
+        bytes += n;
+        played += pcm;
+        vTaskDelay(1);
+    }
+    printf("%u bytes of AAC, %u bytes of PCM\n", (unsigned)bytes, (unsigned)played);
+    printf("encode %.1fx, decode %.1fx real time, %u bytes of stack left\n",
+           1e6 * t / RATE / enc_us, 1e6 * t / RATE / dec_us,
+           (unsigned)uxTaskGetStackHighWaterMark(NULL));
+    faac_encoder_close(&enc);
+    faad_decoder_close(&dec);
+    vTaskDelete(NULL);
+}
+
+void app_main(void)
+{
+    xTaskCreate(aac_task, "aac", 16 * 1024, NULL, 5, NULL);
+}
+```
+
+</details>
+
+## What each feature costs in RAM
+
+<Esp32Budget />
+
+Peak heap for one codec, built with `MAX_CHANNELS=2`. Only xHE-AAC varies with the bitrate.
+
+| Profile | Decode mono | Decode stereo | Encode mono | Encode stereo |
+| :--- | ---: | ---: | ---: | ---: |
+| AAC-LC | 41 KB | 41 KB | 38 KB | 66 KB |
+| HE-AAC v1 | 90 KB | 90 KB | 45 KB | 82 KB |
+| HE-AAC v2 | – | 112 KB | – | 85 KB |
+| xHE-AAC | 75–86 KB | 98–109 KB | 40–49 KB | 68–86 KB |
+| xHE-AAC speech mode | 52–57 KB | – | 58–76 KB | – |
+| 5.1 AAC-LC (S3) | – | 145 KB | – | 179 KB |
+
+The 5.1 figures are for all six channels, with `MAX_CHANNELS=6`. Add the task stack, the lookup tables ([static RAM](#trim-the-build)) and your own buffers.
+
+## If it doesn't fit
+
+Check `heap_caps_get_free_size(MALLOC_CAP_INTERNAL)` once Wi-Fi, Bluetooth and your tasks are running. Then work down this list:
+
+1. **Move the tables to flash** with [`const-tables`](#tables-in-flash). It frees up to 58 KB for the decoder and 19 KB for the encoder.
+2. **Use AAC-LC, or encode mono.** AAC-LC decodes in less than half the heap of HE-AAC.
+3. **Leave out profiles** you do not need ([below](#trim-the-build)).
+4. **Use PSRAM.**
+
+### When you need PSRAM
+
+Only when your app leaves too little internal RAM: every profile above ran without it. Your module needs to have PSRAM, which depends on the board and not the chip.
+
+Define `AllocMemory` and `FreeMemory` at build time to place the codec there. On an S3, that moves nearly all of the decoder's heap. AAC-LC decodes as fast as before, and HE-AAC and xHE-AAC take about 15% longer.
+
+## Trim the build
+
+The defaults decode every profile, but encode only AAC-LC and HE-AAC v1. With ESP-IDF, add the macros to `target_compile_definitions`. With Meson, use the option.
+
+### Playing AAC (FAAD)
+
+Each row also leaves out everything in the rows above it:
+
+| Leave out | Macros | Meson | Flash | Static RAM |
+| :--- | :--- | :--- | ---: | ---: |
+| Nothing | | | 172 KB | 58 KB |
+| xHE-AAC | `FAAD_DISABLE_USAC` `FAAD_DISABLE_UNIDRC` | `-Ddecoder-usac=false` | 79 KB | 58 KB |
+| DAB+ radio, and loudness control | `FAAD_DISABLE_DAB` `FAAD_DISABLE_DRC` | `-Ddecoder-dab=false -Ddecoder-drc=false` | 72 KB | 46 KB |
+| HE-AAC v2, which then plays as mono | `FAAD_DISABLE_PS` | `-Ddecoder-ps=false` | 60 KB | 36 KB |
+| HE-AAC, which then plays without treble | `FAAD_DISABLE_SBR` | `-Ddecoder-sbr=false` | 30 KB | 32 KB |
+
+### Recording AAC (FAAC)
+
+| I need to record | Macros | Meson | Flash | Static RAM |
+| :--- | :--- | :--- | ---: | ---: |
+| AAC-LC | `FAAC_ENCODER_SBR=0` | `-Dencoder-sbr=false` | 37 KB | 20 KB |
+| AAC-LC and HE-AAC v1 | | Defaults | 47 KB | 20 KB |
+| HE-AAC v2 as well | `FAAC_ENCODER_PS=1` | `-Dencoder-ps=true` | 57 KB | 20 KB |
+| xHE-AAC as well as v1 | `FAAC_ENCODER_USAC=1` `FAAC_ENCODER_UNIDRC=1` | `-Dencoder-usac=true` | 117 KB | 23 KB |
+
+For 5.1, set `MAX_CHANNELS=6` (`-Dmax-channels=6`). It adds about 1 KB of flash.
+
+### Tables in flash
+
+`FAAC_CONST_TABLES` (`-Dconst-tables=true`) works for both libraries. It keeps the lookup tables in flash instead of computing them into RAM:
+
+| ESP32-S3 build | Static RAM | Flash |
+| :--- | ---: | ---: |
+| AAC-LC decoder | 32 → 0.7 KB | 30 → 57 KB |
+| Default decoder | 58 → 0.7 KB | 172 → 235 KB |
+| Default encoder | 20 → 1.3 KB | 47 → 64 KB |
+| Encoder with xHE-AAC | 23 → 4.7 KB | 117 → 140 KB |
+
+- **Startup:** the first decoder opens in under 1 ms instead of about 0.6 s.
+- **Heap:** encoding xHE-AAC speech takes about 5 KB less.
+- **Speed:** unchanged on the S3. On the classic ESP32, decoding takes 10 to 40% longer and encoding up to about 20%, both still in real time. You can [keep the busiest tables in RAM](/docs/libfaad#tables-in-flash).
+
+## xHE-AAC on ESP32 {#xhe-aac}
+
+xHE-AAC [scores higher than HE-AAC](/docs/aac-benchmark#xhe-aac-quality) at low bitrates, and has a speech mode for mono voice. It needs FAAC 3.2 or later, and [the encoder is off by default](#recording-aac-faac).
+
+| | ESP32-S3 | Classic ESP32 |
+| :--- | ---: | ---: |
+| Decode 16 kHz mono speech, 16 kbps | 23× | 20× |
+| Encode 16 kHz mono speech, 16 kbps | 3.2× | 2.9× |
+| Encode 24 kHz mono speech, 24 kbps | 2.3× | 2.0× |
+| Encode 48 kHz mono music, 24 kbps | 8.8× | 6.7× |
+
+- **Encoding speech takes a third to half of a core.** AAC-LC encodes the same voice at 15 to 23×, at a lower score.
+- **Not every player decodes it.** FFmpeg 9.1 does not play the speech mode. Check [players](/docs/comparison#opus-xhe-aac-and-other-alternatives) and [patents](/docs/comparison#patent-status-by-aac-profile) first.
+- **The C6** decodes 16 kHz speech at 1.7×, and is too slow for the rest.
 
 ## Common questions
 
 ### Can an ESP32 encode AAC?
 
-Yes: AAC-LC and HE-AAC v1 on every chip with an FPU, and stereo HE-AAC v2 on the ESP32-S3. See [Choose your board](#choose-your-board).
-
-### What is the difference between AAC-LC, HE-AAC v1, and HE-AAC v2?
-
-LC is the baseline; v1 adds SBR for low bitrates; v2 adds PS for low-bitrate stereo.
+Yes. The ESP32-S3 and the classic ESP32 encode stereo AAC-LC, HE-AAC and xHE-AAC in real time without PSRAM. The ESP32-C6 manages mono AAC-LC voice.
 
 ### Does FAAC encode HE-AAC v2 on ESP32?
 
-Yes, on the ESP32-S3 at about 2× real time for 48 kHz stereo, if you build with `encoder-ps`; the classic ESP32 cannot open it. See [What each feature costs in RAM](#what-each-feature-costs-in-ram).
+Yes, if you build with `encoder-ps`: at about 3× real time on the ESP32-S3 and 2× on the classic ESP32. It takes 85 KB of heap. Before FAAC 3.2 it took 184 KB, too much for a classic ESP32.
+
+### Does HE-AAC v2 decode on a classic ESP32?
+
+Yes, at about 4.8× real time. It takes 112 KB of internal RAM in a build for two channels.
 
 ### Do I need PSRAM?
 
-Not for AAC-LC or HE-AAC v1, encoding or decoding, on the boards tested. For 5.1 encode, yes; for HE-AAC v2 encode and decode it depends on the board and on how much internal RAM your app has left. See [When you need PSRAM](#when-you-need-psram).
+Not for the codec alone. You may need it if Wi-Fi, Bluetooth and your app leave too little internal RAM.
 
 ### Can I use AAC on an ESP8266?
 
-AAC-LC decode with Helix. No HE-AAC (no SBR) and no tested encoder.
+Only to decode AAC-LC, with the Helix port in [ESP8266Audio](https://github.com/earlephilhower/ESP8266Audio). Helix also supports HE-AAC v1, but that port leaves it out on the ESP8266, which has too little RAM. We know of no tested encoder.
 
 ### Does FAAD support multichannel on ESP32?
 
-Not measured. The decoder tests covered stereo.
+Yes. On the ESP32-S3, a two-channel build mixes 5.1 AAC-LC down to stereo at 6.2× real time in 49 KB of heap. Decoding all six channels takes 145 KB, at 4.5×.
 
 ## Benchmark notes
 
-The RAM, footprint, HE-AAC v2 and 5.1 figures on this page come from on-device runs of FAAC and FAAD at 3.0.0 (`daf64763`, a pre-release build) on ESP-IDF v5.5.5, using an ESP32-S3 (8 MB PSRAM), an ESP32-C6 and a classic ESP32 without PSRAM. Speed ranges for AAC-LC and HE-AAC v1 come from the [full ESP32 AAC benchmark notes](https://gist.github.com/nschimme/cfa0a3d225c8c001eb7d998739b7298a), which cover earlier builds, scenarios, and exact numbers.
+- **Code:** a FAAC 3.2 pre-release (`f58a8c8b`), measured on December 30, 2026 with ESP-IDF 5.5.5, `-O2` and the settings under [Start building](#start-building). Encoding xHE-AAC speech, and the size of that encoder, are from a build one day newer.
+- **Boards:** ESP32-S3 rev 0.2, ESP32-C6 rev 0.2 and classic ESP32 rev 1.0. Nothing else was running, not even Wi-Fi.
+- **Clips:** stereo AAC-LC at 128 kbps, HE-AAC v1 and xHE-AAC at 48 kbps, HE-AAC v2 at 32 kbps. Encoder clips on the classic ESP32 were 0.3 seconds long. The 5.1 clip was mixed from stereo, so real surround can be slower.
+- **RAM ranges** cover different bitrates and boards; the classic ESP32 needs the most to decode.
+- **Flash and static RAM** are for the ESP32-S3. The C6 needs more flash, 196 KB for a default decoder. The library alone builds a few KB larger with the CMake files above.
+- **Correctness:** decoded audio matched the desktop decoder on every mono and stereo clip.
