@@ -456,10 +456,24 @@ for (const name of ['faac', 'faad', 'faam', 'faar']) {
   }
 }
 
+// The API docs link to headings by GitHub's anchors. VitePress makes others from some titles
+// ("Stream I/O" is #stream-io on GitHub, #stream-i-o here), so linked headings get GitHub's explicitly.
+function keepGitHubAnchors(md) {
+  const linked = new Set([...md.matchAll(/\]\(#([^)\s]+)\)/g)].map(match => match[1]));
+  let fenced = false;
+  return md.split('\n').map(line => {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    const heading = fenced ? null : line.match(/^#{1,6} (.+?)\s*$/);
+    if (!heading || heading[1].endsWith('}')) return line;
+    const anchor = heading[1].toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replace(/ /g, '-');
+    return linked.delete(anchor) ? `${line} {#${anchor}}` : line;
+  }).join('\n');
+}
+
 for (const name of ['libfaac', 'libfaad', 'libfaam', 'libfaar']) {
   const source = path.join(ROOT, 'vendor/faac/docs', `${name}.md`);
   if (fs.existsSync(source)) {
-    fs.writeFileSync(path.join(ROOT, 'docs/docs', `${name}-api-gen.md`), fs.readFileSync(source, 'utf8'));
+    fs.writeFileSync(path.join(ROOT, 'docs/docs', `${name}-api-gen.md`), keepGitHubAnchors(fs.readFileSync(source, 'utf8')));
     console.log(`Generated docs/docs/${name}-api-gen.md`);
   }
 }
