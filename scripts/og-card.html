@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- Source of the social cards. Open with ?card=general or ?card=3.2 over HTTP from the repo root, screenshot at
+     1200x630 and save as JPEG: docs/public/og.jpg and docs/public/og-faac-3.2.jpg. -->
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Inter; font-weight: 100 900; src: url(/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2) format('woff2'); }
+* { margin: 0; box-sizing: border-box; }
+body { position: relative; width: 1200px; height: 630px; overflow: hidden; padding: 64px 72px; display: flex; flex-direction: column;
+  font-family: Inter, sans-serif; color: #fff; background: linear-gradient(135deg, #0f172a, #1e1b4b 55%, #311042); }
+svg { position: absolute; right: 0; bottom: 0; width: 560px; height: 560px; opacity: .55;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 60%); mask-image: linear-gradient(90deg, transparent, #000 60%); }
+.brand, h1, p { position: relative; }
+.brand { font-size: 30px; font-weight: 600; color: #67e8f9; }
+h1 { margin-top: auto; font-size: 104px; line-height: 1; font-weight: 800; letter-spacing: -3px; }
+.lead { margin-top: 28px; font-size: 54px; line-height: 1.2; font-weight: 700; letter-spacing: -1px; }
+.small { margin-top: 32px; margin-bottom: auto; font-size: 32px; font-weight: 500; color: #dbe4f0; }
+</style>
+<svg viewBox="0 0 512 512"><defs>
+<linearGradient id="b" x1="0" x2="0" y1="1" y2="0"><stop stop-color="#06b6d4" stop-opacity=".2"/><stop offset="1" stop-color="#3b82f6" stop-opacity=".7"/></linearGradient>
+<linearGradient id="c" x1="0" x2="0" y1="1" y2="0"><stop stop-color="#3b82f6" stop-opacity=".3"/><stop offset=".6" stop-color="#8b5cf6" stop-opacity=".8"/><stop offset="1" stop-color="#ec4899" stop-opacity=".9"/></linearGradient>
+<linearGradient id="d" x1="0" x2="0" y1="1" y2="0"><stop stop-color="#ec4899" stop-opacity=".4"/><stop offset=".7" stop-color="#f43f5e" stop-opacity=".9"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+<linearGradient id="e"><stop stop-color="#06b6d4"/><stop offset=".5" stop-color="#f43f5e"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>
+<g fill="url(#b)"><rect width="28" height="120" x="48" y="392" rx="4"/><rect width="28" height="200" x="88" y="312" rx="4"/><rect width="28" height="160" x="368" y="352" rx="4"/><rect width="28" height="110" x="408" y="402" rx="4"/><rect width="28" height="70" x="448" y="442" rx="4"/></g>
+<g fill="url(#c)"><rect width="28" height="260" x="128" y="252" rx="4"/><rect width="28" height="320" x="168" y="192" rx="4"/><rect width="28" height="280" x="288" y="232" rx="4"/><rect width="28" height="230" x="328" y="282" rx="4"/></g>
+<g fill="url(#d)"><rect width="28" height="360" x="208" y="152" rx="4"/><rect width="28" height="330" x="248" y="182" rx="4"/></g>
+<path fill="none" stroke="url(#e)" stroke-linecap="round" stroke-width="12" d="M40 296c50 0 80-186 140-186s90 372 150 372 90-186 142-186"/></svg>
+<div class="brand">Freeware Advanced Audio</div>
+<h1></h1><p class="lead"></p><p class="small"></p>
+<script>
+const cards = {
+  general: ['FAAC & FAAD', 'Encode and decode AAC-LC,\nHE-AAC and xHE-AAC', 'Dependency-free C · LGPL · Real time on ESP32'],
+  3.2: ['FAAC 3.2', 'Open-source xHE-AAC\nencoder and decoder', 'Better sound at 16–48 kbps · LGPL · Runs on ESP32']
+}
+const [title, lead, small] = cards[new URLSearchParams(location.search).get('card')] || cards.general
+document.querySelector('h1').textContent = title
+document.querySelector('.lead').innerText = lead
+document.querySelector('.small').textContent = small
+</script>

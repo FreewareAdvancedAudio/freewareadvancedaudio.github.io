@@ -129,7 +129,6 @@ export default defineConfig({
     ['link', { rel: 'alternate', type: 'application/rss+xml', title: 'Freeware Advanced Audio Blog', href: `${base}feed.xml` }],
     ['meta', { name: 'theme-color', content: '#0f172a' }],
     ['meta', { property: 'og:site_name', content: 'Freeware Advanced Audio' }],
-    ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }]
   ],
   transformPageData(pageData, { siteConfig }) {
@@ -144,10 +143,14 @@ export default defineConfig({
     const title = String(pageData.frontmatter.title || pageData.title || site.title)
     const fullTitle = isHome || title === site.title || pageData.frontmatter.titleTemplate === false ? title : `${title} | ${site.title}`
     const description = String(pageData.frontmatter.description || pageData.description || site.description)
-    const image = `${root}og.jpg`
+    // Social card: a page can set `ogImage` and `ogImageAlt`. Cards are 1200x630 JPEGs made from scripts/og-card.html.
+    const image = `${root}${pageData.frontmatter.ogImage || 'og.jpg'}`
+    const imageAlt = String(pageData.frontmatter.ogImageAlt || 'FAAC and FAAD: encode and decode AAC-LC, HE-AAC and xHE-AAC in dependency-free C')
+    const isPost = Boolean(pageData.frontmatter.date) && path.startsWith('blog/')
 
     const head: [string, Record<string, string>, string?][] = [
       ['link', { rel: 'canonical', href: canonicalUrl }],
+      ['meta', { property: 'og:type', content: isPost ? 'article' : 'website' }],
       ['meta', { property: 'og:title', content: fullTitle }],
       ['meta', { property: 'og:description', content: description }],
       ['meta', { property: 'og:url', content: canonicalUrl }],
@@ -155,7 +158,7 @@ export default defineConfig({
       ['meta', { property: 'og:image:type', content: 'image/jpeg' }],
       ['meta', { property: 'og:image:width', content: '1200' }],
       ['meta', { property: 'og:image:height', content: '630' }],
-      ['meta', { property: 'og:image:alt', content: 'FAAC and FAAD: dependency-free AAC encoder, decoder, resampler and MP4 muxer' }],
+      ['meta', { property: 'og:image:alt', content: imageAlt }],
       ['meta', { name: 'twitter:title', content: fullTitle }],
       ['meta', { name: 'twitter:description', content: description }],
       ['meta', { name: 'twitter:image', content: image }]
@@ -233,7 +236,7 @@ export default defineConfig({
       })])
     }
 
-    if (pageData.frontmatter.date && path.startsWith('blog/')) {
+    if (isPost) {
       const published = new Date(pageData.frontmatter.date).toISOString()
       head.push(['meta', { property: 'article:published_time', content: published }])
       head.push(['script', { type: 'application/ld+json' }, JSON.stringify({
