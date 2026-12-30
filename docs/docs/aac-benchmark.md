@@ -1,104 +1,164 @@
 ---
 title: "FAAC vs FDK-AAC: AAC Speed, Quality, Size"
-description: "FAAC and FAAD3 benchmarked against FDK-AAC, Apple, FFmpeg, Ittiam and Helix: encoder speed, MOS quality from 16 to 320 kbps, memory and library size."
+description: "FAAC and FAAD3 benchmarked against FDK-AAC, Apple, FFmpeg, exhale and Ittiam: AAC and xHE-AAC quality from 16 to 320 kbps, speed, memory and library size."
 ---
 
 # FAAC & FAAD vs FDK-AAC: Speed, Quality, and Build Size
 
-**Short answer:** in this benchmark, FAAC and FAAD3 are the fastest AAC encoder and decoder tested, and FAAC matches or beats FDK-AAC, Apple AAC, FFmpeg and Ittiam on objective quality at all but two bitrates (see below). Together they are under a third of the ROM size of FDK-AAC, and both can be trimmed further at build time.
+**Short answer:** FAAC and FAAD3 are the fastest AAC encoder and decoder tested in every profile. FAAC also has the highest objective quality at 48 kHz stereo at all but the top bitrates, where the best encoders are effectively tied.
 
-- **Quality at a given bitrate:** see the [encoder quality chart](#aac-encoder-quality-faac-vs-fdk-aac-apple-aac-and-ffmpeg), which covers 16 to 320 kbps.
-- **Speed and memory:** see [encoder speed, memory and bitrate accuracy](#aac-encoder-speed-memory-and-bitrate-accuracy) and [decoder quality and speed](#aac-decoder-quality-and-speed).
-- **Size and microcontrollers:** see [build size](#aac-library-size-faac-and-faad3-vs-fdk-aac) and [AAC on ESP32](/docs/esp32-aac), including the [build options](/docs/esp32-aac#trim-the-build) that shrink FAAC and FAAD to fit.
-- **Choosing by profile, license or patents:** use the [implementation comparison](/docs/comparison). This page covers measurements only.
+| Your question | Go to |
+| :--- | :--- |
+| Which encoder sounds best at my bitrate? | [Encoder quality](#aac-encoder-quality) |
+| Is xHE-AAC worth it? | [xHE-AAC quality](#xhe-aac-quality) |
+| How fast is it, and how much memory does it take? | [Encoder speed](#aac-encoder-speed-memory-and-bitrate-accuracy), [decoder speed](#aac-decoder-quality-and-speed) |
+| Will other decoders play my files? | [Who plays whose files](#who-plays-whose-files) |
+| How big is the library? | [Library size](#aac-library-size-faac-and-faad3-vs-fdk-aac), [AAC on ESP32](/docs/esp32-aac) |
+| Which profile, license or patents? | [Comparison](/docs/comparison) |
 
-**Who ran this:** the benchmark is run by the FAAC project on its own [benchmark suite](https://github.com/nschimme/faac-benchmark), so read the results with that in mind. Every desktop figure is from one run on **November 18, 2026** on a **MacBook Pro M1, 32 GB**. Encoder and decoder results are separate sections of one generated leaderboard, not a single head-to-head.
+**Who ran this:** the FAAC project, with its own [benchmark suite](https://github.com/nschimme/faac-benchmark). Read the results with that in mind.
 
-## AAC encoder quality: FAAC vs FDK-AAC, Apple AAC, FFmpeg, and Ittiam {data-icon="chart-line"}
+- **Build:** a FAAC 3.2 pre-release, on a MacBook Pro (M1 Pro), December 2026.
+- **Options:** HE-AAC v2 and xHE-AAC encoding were turned on (`encoder-ps`, `encoder-usac`). A default build encodes AAC-LC and HE-AAC v1.
+- **Scores:** MOS from 1.0 (poor) to 5.0 (transparent), estimated by software. They are not listening tests.
+- **Full data:** the [3.2 leaderboard](https://gist.github.com/nschimme/ff82cd1ae75c9d4d8f9be5f3a287f070).
 
-The chart plots average MOS (a 1.0–5.0 objective estimate, where 1.0 is poor and 5.0 is transparent; not a listening test) against requested bitrate, 16–320 kbps, for 48 kHz stereo. Each encoder is shown at its higher-scoring profile (AAC-LC or HE-AAC v1) at each bitrate.
+## AAC encoder quality: FAAC vs FDK-AAC, Apple AAC, FFmpeg, and Ittiam {#aac-encoder-quality data-icon="chart-line"}
 
 <BenchmarkShowcase view="quality" />
 
-**Where FAAC leads and where it doesn't:**
+With AAC-LC and HE-AAC v1, which a default build encodes and nearly every player supports:
 
-- **Highest at 48 kHz stereo** at every bitrate but 192 and 320 kbps, where Apple leads by at most 0.003 MOS. That gap is negligible: every encoder scores 4.9–5.0 there.
-- **24 kHz mono speech:** FAAC leads by about 0.3 MOS at 28 and 32 kbps (4.663 and 4.728, against 4.337 and 4.435 for the next best).
+- **48 kHz stereo:** FAAC scores highest at every bitrate but 192 and 320 kbps. Apple leads there by at most 0.003 MOS, which is negligible.
+- **32 to 96 kbps:** the HE-AAC encoders stay within about 0.15 MOS of FAAC. FFmpeg has no HE-AAC and trails well behind through 48 kbps.
+- **24 kHz mono speech:** FAAC's AAC-LC leads by about 0.3 MOS at 28 and 32 kbps (4.662 and 4.724, against 4.337 and 4.414 for Ittiam). FFmpeg scores 4.320 and 4.434, using over a third less than the requested bitrate.
 
-Gaps are large at 16–24 kbps. From 32 kbps up, the HE-AAC encoders stay within about 0.15 MOS of FAAC; FFmpeg, which has no HE-AAC, trails well behind through 48 kbps. Drag the marker on the chart to see the exact scores at any bitrate. At 48 kbps, for example, FAAC scores 4.348, FDK-AAC 4.267, Apple AAC 4.215, Ittiam 4.201 and FFmpeg 3.741.
+How much more bitrate the others need for the same score as FAAC (BD-rate):
+
+| Encoder | AAC-LC | HE-AAC v1 | xHE-AAC |
+| :--- | ---: | ---: | ---: |
+| FDK-AAC | +25% | +7% | +21% (Android version) |
+| Apple AAC | +2% | +12% | – |
+| FFmpeg AAC | +18% | – | – |
+| Ittiam AAC | +15% | +11% | – |
+| exhale | – | – | +10% |
+
+Each figure covers only the bitrates where that profile is the best choice.
+
+### xHE-AAC quality {#xhe-aac-quality}
+
+xHE-AAC gains most at low bitrates and almost nothing from 160 kbps up. Average MOS at 48 kHz stereo:
+
+| Bitrate | FAAC xHE-AAC | FAAC default build | FDK (Android) xHE-AAC | exhale |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 kbps | **3.321** | 2.914 | 3.162 | – |
+| 24 kbps | **3.821** | 3.475 | 3.541 | – |
+| 32 kbps | **4.163** | 3.846 | 3.677 | – |
+| 48 kbps | **4.479** | 4.351 | 4.338 | 4.338 |
+| 64 kbps | **4.647** | 4.574 | 4.565 | 4.544 |
+| 96 kbps | **4.781** | 4.760 | 4.745 | 4.745 |
+| 128 kbps | **4.884** | 4.868 | 4.842 | 4.849 |
+
+Where others do better:
+
+- **exhale** leads on mono speech (4.191 against 4.153 at 16 kHz and 20 kbps) and on 32 kHz stereo at 48 and 64 kbps. It has presets instead of exact bitrates.
+- **FDK (Android)** has less pre-echo on sharp attacks, although its average scores are lower.
+
+See [how to encode xHE-AAC](/docs/faac#encode-xhe-aac), and [what players and patents mean for you](/docs/comparison#opus-xhe-aac-and-other-alternatives).
 
 ## AAC encoder speed, memory and bitrate accuracy {data-icon="gauge-high"}
 
 <BenchmarkShowcase view="resources" />
 
-Ranked by first-percentile MOS (the score 99% of clips meet).
+Speed in times real time, per profile:
 
-| Encoder | 1st-percentile MOS | Overall MOS | Speed (× realtime) | Bitrate error | Peak RAM | Extra bitrate, LC (BD-rate) |
+| Encoder | AAC-LC | HE-AAC v1 | HE-AAC v2 | xHE-AAC | Bitrate error | Peak RAM |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **FAAC** | **2.773** | **4.478** | **749** | **0.2%** | **2.5 MB** | baseline |
-| FDK-AAC | 2.509 | 4.411 | 190 | 1.1% | 3.2 MB | +45% |
-| Ittiam AAC | 2.450 | 4.343 | 95 | 1.0% | 61.0 MB | +46% |
-| FFmpeg AAC | 1.970 | 4.150 | 58 | 14.3% | 17.5 MB | +36% |
-| Apple AAC | 1.249 | 4.223 | 178 | 1.0% | 8.5 MB | +50% |
+| **FAAC** | **764×** | **831×** | **557×** | **647×** | **0.2%** | **2.4 MB** |
+| FDK-AAC | 322× | 108× | 154× | – | 1.1% | 9.3 MB |
+| FDK (Android) | – | – | – | 53× | 3.1% | 22.3 MB |
+| Apple AAC | 188× | 168× | 197× | – | 1.0% | 9.3 MB |
+| Ittiam AAC | 154× | 53× | 79× | 24× | 1.0% | 61.0 MB |
+| FFmpeg AAC | 93× | – | – | – | 16.1% | 17.3 MB |
+| exhale | – | – | – | 23× | 4.9% | 9.3 MB |
 
-Apple and Ittiam ran 28 of 30 scenarios (no 5.1). The last column is how much more bitrate an encoder needs than FAAC for the same MOS on AAC-LC, widest at 64 kbps and below, where most encoders would use HE-AAC instead.
-
-FAAC encodes 3.9× faster than FDK-AAC, 4.2× Apple AAC, 7.9× Ittiam and 12.9× FFmpeg.
+- **Against FDK-AAC**, FAAC encodes 2.4× as fast in AAC-LC, 7.7× in HE-AAC v1 and 3.6× in HE-AAC v2.
+- **In xHE-AAC**, it is 12× as fast as FDK's Android encoder and 28× as fast as exhale.
+- **FFmpeg** misses low targets by a lot: it used 37 kbps when asked for 16 in stereo, and a third less than asked for mono speech.
 
 ## AAC decoder quality and speed {data-icon="headphones"}
 
 <BenchmarkShowcase view="decoder" />
 
-FAAD3 is the fastest decoder tested and ties the top decoded quality.
+All decoders got the same 39,804 files. A file counts as played correctly when all audio is there, in all channels, and it does not score clearly below the other decoders.
 
-| Decoder | Overall MOS | Speed | Peak RAM | Mean SNR | Failures |
-| :--- | ---: | ---: | ---: | ---: | :--- |
-| **FAAD3** | **4.048** | **2,242×** | 3.0 MB | **17.0 dB** | None |
-| FFmpeg AAC | **4.048** | 602× | 16.6 MB | **17.0 dB** | None |
-| FDK-AAC | 4.043 | 915× | 7.0 MB | **17.0 dB** | 36 runaways |
-| Ittiam AAC | 3.975 | 155× | 26.3 MB | 15.9 dB | 916 crashes |
-| Apple AAC | 3.950 | 1,171× | 8.0 MB | 13.9 dB | None |
-| Helix AAC | 3.822 | 1,031× | **1.9 MB** | 14.4 dB | 510 crashes, 102 timeouts |
+| Decoder | Played correctly | AAC-LC | HE-AAC v1 | HE-AAC v2 | xHE-AAC | Peak RAM | Damaged files |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| **FAAD3** | **100.0%** | **2,675×** | **980×** | **907×** | **612×** | 2.8 MB | OK |
+| Apple AAC | **100.0%** | 1,329× | 805× | 847× | 355× | 8.2 MB | OK |
+| FDK-AAC | **100.0%** | 1,190× | 429× | 372× | 273× | 5.8 MB | 38 runaways |
+| Ittiam AAC | 94.8% | 206× | 34× | 43× | 61× | 25.6 MB | 943 crashes |
+| FFmpeg AAC | 85.8% | 646× | 535× | 525× | 248× | 16.0 MB | OK |
+| Helix AAC | 61.4% | 1,117× | 276× | – | – | **1.9 MB** | OK |
 
-- **Speed:** FAAD3 is 2.5× FDK-AAC, 1.9× Apple AAC, 3.7× FFmpeg and 14.4× Ittiam.
-- **Quality:** FAAD3, FFmpeg and FDK-AAC are effectively tied. At 48 kHz stereo, FAAD3 and FFmpeg match within about 0.003 MOS, and FDK-AAC does too on AAC-LC. On HE-AAC v1, FDK-AAC trails by up to about 0.03 and Ittiam by up to about 0.07.
+- **Speed:** FAAD3 is 2.2 to 2.4× as fast as FDK-AAC in every profile.
+- **Quality:** FAAD3, Apple and FDK-AAC sound the same on files they all play.
+- **Helix** plays HE-AAC v2 as mono, as it has no Parametric Stereo. Most of its failures are those files.
 
-Helix also does not support HE-AAC v2 Parametric Stereo. Decoder timings were measured concurrently and include contention. For profile and licensing guidance, see the [implementation comparison](/docs/comparison).
+### Who plays whose files
+
+At least 99% of the AAC-LC and HE-AAC files from FAAC play in every decoder tested, except HE-AAC v2 in Helix. xHE-AAC is where compatibility differs:
+
+| xHE-AAC files from | FAAD3 | Apple | FDK-AAC | Ittiam | FFmpeg 9.1 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| FAAC | all | all | all | 99% | 43% |
+| FDK (Android) | all | all | all | all | 19% |
+| exhale | all | all | all | 39% | 98% |
+
+**FFmpeg does not decode the speech mode of FAAC's xHE-AAC**, which mono speech at up to 32 kbps uses. For players built on FFmpeg's own decoder, use AAC-LC or HE-AAC v1 for speech.
 
 ## AAC library size: FAAC and FAAD3 vs FDK-AAC {data-icon="microchip"}
 
-The benchmark measures the ROM image of the library each codec is built into. FDK-AAC's figure covers its encoder and decoder together, so the fair comparison with FAAC and FAAD3 is the two added together. Apple AAC is bundled with the operating system, so it has no comparable size and is left out. Helix AAC, a decoder-only library, has a 121.4 KB default ROM image against 168.2 KB for FAAD3, but see its stability and HE-AAC v2 caveats [above](#aac-decoder-quality-and-speed).
+Code and constant data of the whole library, with every profile it supports:
 
-| Library | Covers | ROM image (default build) |
-| :--- | :--- | ---: |
-| FAAC + FAAD3 | Encoder (104.3 KB) + decoder (168.2 KB), built separately | 272.5 KB |
-| FFmpeg AAC | Encoder (154.5 KB) + decoder (238.4 KB) | 392.9 KB |
-| FDK-AAC | Encoder and decoder | 940.5 KB |
-| Ittiam AAC | Encoder (1,794.8 KB) + decoder (about 1.9 MB) | about 3.7 MB |
+| Library | Size | Includes |
+| :--- | ---: | :--- |
+| FAAC + FAAD3 | 622 KB (266 + 356) | AAC-LC, HE-AAC v1 and v2, xHE-AAC, both ways |
+| FDK-AAC | 940.5 KB | Encoder and decoder; no xHE-AAC encoder |
+| FFmpeg AAC | 393.6 KB (154.5 + 239.1) | AAC-LC encoder; AAC decoder |
+| Ittiam AAC | about 3.7 MB (1.8 + 1.9) | Encoder and decoder |
+| exhale | 195.0 KB | xHE-AAC encoder only |
+| Helix AAC | 120.4 KB | AAC-LC and HE-AAC v1 decoder only |
 
-With the default build, FAAC and FAAD3 together are under a third of FDK-AAC's size. FAAC and FAAD are also configurable: you can build only the encoder or only the decoder, and switch off HE-AAC, HE-AAC v2, DAB, or DRC. On an ESP32-S3 an AAC-LC-only decoder is 28.8 KB and an AAC-LC-only encoder is 37.4 KB. See [build options for ESP32](/docs/esp32-aac#trim-the-build). Desktop and ESP32 figures differ because they use different compilers, targets and option sets.
+FAAC and FAAD3 together are about a third smaller than FDK-AAC, and xHE-AAC is more than half of that size. Without it, on Linux arm64 with GCC:
+
+- **Encoder:** about 96 KB instead of 257 KB. Leaving it out is the default.
+- **Decoder:** about 203 KB instead of 404 KB, with `-Ddecoder-usac=false`.
+
+You can also leave out HE-AAC, DAB or DRC. On an ESP32-S3 that brings the decoder [down to tens of kilobytes](/docs/esp32-aac#trim-the-build). Apple's codec is part of the operating system and has no comparable size.
 
 ## How the measurements are made {data-icon="flask"}
 
-- **Quality** is objective: ViSQOL scores speech and Zimtohrli scores music, each compared with the source. These are estimates, not listening-test results; [test audible quality](/docs/listening) yourself before relying on them. The suite covers mono speech, stereo music and multichannel audio at several sample rates, and also tracks difficult passages, transient timing and stereo image.
-- **Bitrate** on the chart is the requested target bitrate, not the actual payload rate. Actual payload rates and bitrate accuracy are in the [full report](https://github.com/nschimme/faac-benchmark/discussions/127).
-- **Speed and footprint** are throughput (audio duration per unit of processing time), peak process memory, and ROM image (`.text` + `.rodata` + `.data`, not the installed package size), recorded with each build's toolchain and settings.
+- **Quality:** ViSQOL scores speech and Zimtohrli scores music, each against the source. The 30 scenarios cover mono speech, stereo music and 5.1. [Test with your own ears](/docs/listening) before you rely on them.
+- **Bitrate:** charts and tables use the requested bitrate.
+- **Speed:** audio duration divided by processing time, on the clips that all encoders or decoders of a profile handled. Decoders were timed while other jobs ran.
+- **Size:** `.text`, `.rodata` and `.data` of the library, not the installed package.
 
-These figures are for one machine. Measure your own build on your target device: throughput alone does not establish live-audio delay or power use. Definitions are in the [benchmark docs](https://github.com/nschimme/faac-benchmark/blob/master/docs/metrics.md), with the [test scenarios](https://github.com/nschimme/faac-benchmark/blob/master/docs/benchmarking.md) and [footprint checks](https://github.com/nschimme/faac-benchmark/blob/master/docs/footprint-gate.md).
+These figures are for one machine. Measure your own build on your target device. Definitions are in the [benchmark docs](https://github.com/nschimme/faac-benchmark/blob/master/docs/metrics.md), with the [test scenarios](https://github.com/nschimme/faac-benchmark/blob/master/docs/benchmarking.md).
 
 ## Tested versions {data-icon="flask"}
 
-Run on November 18, 2026 (MacBook Pro M1, 32 GB). Throughput, peak RAM and ROM image are covered in the sections above; the [full leaderboard](https://github.com/nschimme/faac-benchmark/discussions/127) has per-scenario results, profile breakdowns and bitrate accuracy.
-
-| Implementation | Tested version or build | Tested as |
+| Implementation | Version | Tested as |
 | :--- | :--- | :--- |
-| FAAC / FAAD3 | 3.0.0 (`63f5a05b`; encoder built with `-Dencoder-ps=true`) | Encoder / decoder |
-| FDK-AAC | 1.0.9 (encoder), 2.0.0 (decoder) | Encoder / decoder |
+| FAAC / FAAD3 | 3.2 pre-release, with `encoder-ps` and `encoder-usac` | Encoder / decoder |
+| FDK-AAC | fdkaac 1.0.9 (encoder), FDK AAC 2.0.0 (decoder) | Encoder / decoder |
+| FDK (Android) | AOSP, August 2026 | xHE-AAC encoder |
 | Apple AAC | 27.2.1 | Encoder / decoder |
-| FFmpeg AAC | N-127192-gef52e1cc38, experimental NMR (encoder) | Encoder / decoder |
-| Ittiam AAC (libxaac) | 2.0 (encoder), 1.41 (decoder) | Encoder / decoder |
-| Helix AAC | 1.0 | Decoder only |
+| FFmpeg AAC | 9.1, experimental NMR coder | Encoder / decoder |
+| Ittiam AAC (libxaac) | 0.1.14 | Encoder / decoder |
+| exhale | 1.2.2 | xHE-AAC encoder |
+| Helix AAC | 1.0 | Decoder |
 
-The leaderboard covers 30 scenarios for FAAC, FDK-AAC and FFmpeg, and 28 for Apple (5.1 encoding fails) and Ittiam (no 5.1 support).
+FAAC was measured on December 30, 2026, the other encoders on December 28. FAAC, FDK-AAC and FFmpeg completed all 30 scenarios, Apple 29, and Ittiam and FDK (Android) 28 each, without 5.1. exhale completed 21.
 
 **Next:** [choose an encoder or decoder](/docs/comparison), or [test audible quality](/docs/listening).

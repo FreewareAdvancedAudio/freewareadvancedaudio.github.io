@@ -1,30 +1,31 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-const props = defineProps<{ view: 'resources' | 'decoder' | 'speed' | 'quality' }>()
+const props = defineProps<{ view: 'resources' | 'decoder' | 'speed' | 'quality' | 'profiles' }>()
 
-// Published snapshot: leaderboard gist, generated 2026-11-18. Do not mix with local runs.
+// Published snapshot: leaderboard gist of a FAAC 3.2 pre-release build, 2026-12-30. Do not mix with local runs.
+// Speeds are per profile, on the clips every library with the profile handles. The cards show AAC-LC,
+// the one profile all of them share.
 const encoders = [
-  { name: 'FAAC', speed: 749.3 },
-  { name: 'FDK-AAC', speed: 190.1 },
-  { name: 'Apple AAC', speed: 177.8 },
-  { name: 'FFmpeg AAC', speed: 58.1 },
-  { name: 'Ittiam AAC', speed: 95.2 }
+  { name: 'FAAC', speed: 764 },
+  { name: 'FDK-AAC', speed: 322 },
+  { name: 'Apple AAC', speed: 188 },
+  { name: 'Ittiam AAC', speed: 154 },
+  { name: 'FFmpeg AAC', speed: 93 }
 ]
 const encoderMetrics = [
-  { key: 'speed' as const, title: 'Encoding throughput', icon: 'gauge-high', value: '749×', unit: 'realtime', summary: '3.9× the measured FDK-AAC throughput', max: 749.3, format: (n: number) => `${Math.round(n).toLocaleString('en-US')}×`, note: 'Aggregate throughput · higher is better' }
+  { key: 'speed' as const, title: 'Encoding speed, AAC-LC', icon: 'gauge-high', value: '764×', unit: 'real time', summary: '2.4× as fast as FDK-AAC, the next fastest', max: 764, format: (n: number) => `${Math.round(n).toLocaleString('en-US')}×`, note: 'Times real time on an M1 Pro · higher is better' }
 ]
 const decoders = [
-  // Lead with FAAD3; then follow the encoder card order and append decoder-only implementations.
-  { name: 'FAAD3', speed: 2241.9 },
-  { name: 'FDK-AAC', speed: 915.0 },
-  { name: 'Apple AAC', speed: 1170.8 },
-  { name: 'FFmpeg AAC', speed: 601.7 },
-  { name: 'Ittiam AAC', speed: 155.4 },
-  { name: 'Helix AAC', speed: 1031.4 }
+  { name: 'FAAD3', speed: 2675 },
+  { name: 'Apple AAC', speed: 1329 },
+  { name: 'FDK-AAC', speed: 1190 },
+  { name: 'Helix AAC', speed: 1117 },
+  { name: 'FFmpeg AAC', speed: 646 },
+  { name: 'Ittiam AAC', speed: 206 }
 ]
 const decoderMetrics = [
-  { key: 'speed' as const, title: 'Decoding throughput', icon: 'gauge-high', value: '2,242×', unit: 'realtime', summary: '2.5× the measured FDK-AAC throughput', max: 2241.9, format: (n: number) => `${Math.round(n).toLocaleString('en-US')}×`, note: 'Aggregate throughput · higher is better' }
+  { key: 'speed' as const, title: 'Decoding speed, AAC-LC', icon: 'gauge-high', value: '2,675×', unit: 'real time', summary: '2.0× as fast as Apple AAC, the next fastest', max: 2675, format: (n: number) => `${Math.round(n).toLocaleString('en-US')}×`, note: 'Times real time on an M1 Pro · higher is better' }
 ]
 const metrics = computed(() => props.view === 'decoder' ? decoderMetrics : encoderMetrics)
 const implementations = computed(() => props.view === 'decoder' ? decoders : encoders)
@@ -34,76 +35,64 @@ const cards = computed(() => props.view === 'speed'
 
 // 48 kHz stereo average MOS, 16–320 kbps. Published snapshot; null means not published.
 const rates = [16, 24, 32, 40, 48, 64, 80, 96, 128, 160, 192, 256, 320]
-const rawQualitySeries = [
-  {
-    name: 'FAAC',
-    label: { lc: 'FAAC · LC', he: 'FAAC · HE v1' },
-    color: '#67e8f9',
-    dash: '',
-    values: {
-      lc: [1.950, 3.266, 3.757, 3.971, 4.175, 4.470, 4.614, 4.741, 4.868, 4.926, 4.955, 4.981, 4.991],
-      he: [2.907, 3.464, 3.842, 4.165, 4.348, 4.569, 4.692, 4.755, 4.810, 4.828, 4.832, 4.833, 4.833]
-    }
-  },
-  {
-    name: 'FDK-AAC',
-    label: { lc: 'FDK-AAC · LC', he: 'FDK-AAC · HE v1' },
-    color: '#c4b5fd',
-    dash: '',
-    values: {
-      lc: [1.710, 2.164, 2.567, 2.760, 2.951, 4.221, 4.606, 4.718, 4.826, 4.880, 4.927, 4.953, 4.960],
-      he: [2.157, 3.321, 3.836, 4.134, 4.267, 4.526, 4.666, 4.742, 4.815, 4.844, 4.854, 4.857, 4.860]
-    }
-  },
-  {
-    name: 'Apple AAC',
-    label: { lc: 'Apple AAC · LC', he: 'Apple AAC · HE v1' },
-    color: '#fbbf24',
-    dash: '6 3',
-    values: {
-      lc: [1.483, 1.547, 2.514, 2.861, 2.864, 3.950, 4.557, 4.664, 4.847, 4.919, 4.958, 4.980, 4.992],
-      he: [null, 2.582, 3.798, 4.041, 4.215, 4.462, null, null, null, null, null, null, null]
-    }
-  },
-  {
-    name: 'FFmpeg AAC',
-    label: { lc: 'FFmpeg AAC · LC', he: 'FFmpeg AAC · HE v1' },
-    color: '#94a3b8',
-    dash: '2 4',
-    values: {
-      lc: [2.329, 2.335, 2.373, 2.609, 3.741, 4.306, 4.535, 4.680, 4.799, 4.883, 4.928, 4.935, 4.943],
-      he: [null, null, null, null, null, null, null, null, null, null, null, null, null]
-    }
-  },
-  {
-    name: 'Ittiam AAC',
-    label: { lc: 'Ittiam AAC · LC', he: 'Ittiam AAC · HE v1' },
-    color: '#f9a8d4',
-    dash: '8 3 2 3',
-    values: {
-      lc: [1.642, 2.022, 2.503, 2.763, 2.964, 4.269, 4.596, 4.709, 4.813, 4.867, 4.941, 4.975, 4.985],
-      he: [2.087, 3.240, 3.796, 4.088, 4.201, 4.498, 4.627, 4.734, 4.841, 4.890, 4.910, 4.914, 4.912]
-    }
-  }
-]
-
-// Each encoder is plotted at its higher-scoring profile for each bitrate.
-const bestOf = (lc: (number | null)[], he: (number | null)[]) => lc.map((lcValue, index) => {
-  const heValue = he[index]
-  if (lcValue === null) return heValue
-  if (heValue === null) return lcValue
-  return Math.max(lcValue, heValue)
+type Series = { name: string; color: string; dash: string; values: (number | null)[] }
+// Each encoder at its higher-scoring profile for each bitrate.
+const bestOf = (lc: (number | null)[], he: (number | null)[]) => lc.map((value, index) => {
+  const both = [value, he[index]].filter((v): v is number => v !== null)
+  return both.length ? Math.max(...both) : null
 })
-const qualitySeries = rawQualitySeries.map(series => ({
-  name: series.name,
-  color: series.color,
-  dash: series.dash,
-  values: bestOf(series.values.lc, series.values.he)
-}))
+// FAAC's own scores by profile, also used in the comparisons below.
+const faacProfiles = {
+  lc: [1.950, 3.268, 3.753, 3.971, 4.176, 4.470, 4.614, 4.741, 4.868, 4.926, 4.955, 4.982, 4.991],
+  he1: [2.914, 3.475, 3.846, 4.168, 4.351, 4.574, 4.696, 4.760, 4.814, 4.832, 4.836, 4.837, null],
+  he2: [3.067, 3.303, 3.491, 3.689, 3.750, 3.805, 3.824, 3.829, 3.830, null, null, null, null],
+  xhe: [3.321, 3.821, 4.163, 4.343, 4.479, 4.647, 4.735, 4.781, 4.884, 4.933, 4.959, 4.983, 4.991]
+}
+// Colors pass a separation check against the #0f172a background, for normal and color-blind vision.
+// One pair is close for color-blind readers, so the dashes are needed too.
+// The two groups answer different questions: what a default FAAC build gives any AAC player, and what xHE-AAC adds.
+const groups: Record<'aac' | 'xhe' | 'profiles', Series[]> = {
+  profiles: [
+    { name: 'AAC-LC', color: '#e76624', dash: '', values: faacProfiles.lc },
+    { name: 'HE-AAC v1', color: '#8b6cf0', dash: '8 3 2 3', values: faacProfiles.he1 },
+    { name: 'HE-AAC v2', color: '#2f9e44', dash: '6 3', values: faacProfiles.he2 },
+    { name: 'xHE-AAC', color: '#06a9c9', dash: '', values: faacProfiles.xhe },
+    // libopus 1.5.2, VBR, requested bitrates adjusted so that each average lands on the target. Same 49 clips and scoring
+    // as the 3.2 leaderboard but run separately; FAAC rescored in that setup came out 0.005 to 0.035 above these values.
+    { name: 'Opus', color: '#64748b', dash: '2 4', values: [3.227, 3.712, 4.012, 4.209, 4.368, 4.607, 4.724, 4.802, 4.900, 4.936, 4.956, 4.977, 4.988] }
+  ],
+  aac: [
+    { name: 'FAAC', color: '#06a9c9', dash: '', values: bestOf(faacProfiles.lc, faacProfiles.he1) },
+    { name: 'FDK-AAC', color: '#e76624', dash: '', values: bestOf(
+      [1.710, 2.164, 2.567, 2.760, 2.951, 4.221, 4.606, 4.718, 4.826, 4.880, 4.927, 4.953, 4.960],
+      [2.157, 3.321, 3.836, 4.134, 4.267, 4.526, 4.666, 4.742, 4.815, 4.844, 4.854, 4.857, null]) },
+    { name: 'Apple AAC', color: '#d6409f', dash: '6 3', values: bestOf(
+      [1.483, 1.547, 2.514, 2.861, 2.864, 3.950, 4.557, 4.664, 4.847, 4.919, 4.958, 4.980, 4.992],
+      [null, 2.582, 3.798, 4.041, 4.215, 4.462, null, null, null, null, null, null, null]) },
+    { name: 'FFmpeg AAC', color: '#8b6cf0', dash: '2 4', values: bestOf(
+      [2.318, 2.323, 2.347, 2.539, 3.625, 4.307, 4.536, 4.681, 4.801, 4.886, 4.929, 4.935, 4.943],
+      [null, null, null, null, null, null, null, null, null, null, null, null, null]) },
+    { name: 'Ittiam AAC', color: '#2f9e44', dash: '8 3 2 3', values: bestOf(
+      [1.642, 2.022, 2.503, 2.763, 2.964, 4.269, 4.596, 4.709, 4.813, 4.867, 4.941, 4.975, 4.985],
+      [2.087, 3.240, 3.796, 4.088, 4.201, 4.498, 4.627, 4.734, 4.841, 4.890, 4.910, 4.914, null]) }
+  ],
+  xhe: [
+    { name: 'FAAC', color: '#06a9c9', dash: '', values: faacProfiles.xhe },
+    { name: 'FDK (Android)', color: '#e76624', dash: '', values: [3.162, 3.541, 3.677, 4.169, 4.338, 4.565, 4.658, 4.745, 4.842, 4.911, 4.954, 4.982, 4.993] },
+    { name: 'exhale', color: '#8b6cf0', dash: '6 3', values: [null, null, null, 4.239, 4.338, 4.544, 4.660, 4.745, 4.849, 4.919, 4.954, null, null] },
+    { name: 'Ittiam', color: '#2f9e44', dash: '8 3 2 3', values: [null, null, null, null, null, 4.405, null, 4.718, null, null, null, null, null] },
+    { name: 'FAAC without xHE-AAC', color: '#64748b', dash: '2 4', values: bestOf(faacProfiles.lc, faacProfiles.he1) }
+  ]
+}
+const group = ref<'aac' | 'xhe'>('aac')
+const qualitySeries = computed(() => props.view === 'profiles' ? groups.profiles : groups[group.value])
 // Draw FAAC last so it sits on top where curves overlap.
-const plottedSeries = computed(() => qualitySeries
+const plottedSeries = computed(() => [...qualitySeries.value]
   .filter(series => series.values.some(value => value !== null))
   .sort((a, b) => Number(a.name === 'FAAC') - Number(b.name === 'FAAC')))
+
+// A value without neighbors has no line, so it needs a dot of its own.
+const isolated = (values: (number | null)[], index: number) => values[index] !== null && (values[index - 1] ?? null) === null && (values[index + 1] ?? null) === null
 
 const minRate = rates[0]
 const maxRate = rates[rates.length - 1]
@@ -206,20 +195,20 @@ const zoomPoints = (values: (number | null)[]) => zoom.value.indices
   .join(' ')
 
 const bars = computed(() => {
-  const faac = qualitySeries[0].values[selectedIndex.value]
-  return qualitySeries
+  const faac = qualitySeries.value[0].values[selectedIndex.value]
+  return qualitySeries.value
     .map(series => ({ name: series.name, color: series.color, value: series.values[selectedIndex.value] }))
     .filter(bar => bar.value !== null)
     // Rank by the real score so the bars always agree with the line chart, even when two scores round to the same 2 decimals.
     .sort((a, b) => (b.value as number) - (a.value as number))
-    .map(bar => ({ ...bar, pct: ((bar.value as number) - 1) / 4 * 100, delta: bar.name === 'FAAC' || faac === null ? null : (bar.value as number) - faac }))
+    .map(bar => ({ ...bar, pct: ((bar.value as number) - 1) / 4 * 100, delta: props.view === 'profiles' || bar.name === 'FAAC' || faac === null ? null : (bar.value as number) - faac }))
 })
 const qualityAria = computed(() => `Line chart of average MOS from ${minRate} to ${maxRate} kbps, log scale, for ${plottedSeries.value.map(series => series.name).join(', ')}. Currently selected: ${selectedRate.value} kbps. Use the arrow keys to change it.`)
 const displayScore = (score: number | null) => score === null ? '—' : score.toFixed(3)
 </script>
 
 <template>
-  <div v-if="view !== 'quality'" :class="['resource-cards', { 'resource-cards--single': view !== 'speed' }]" :aria-label="view === 'speed' ? 'Measured AAC encoder and decoder throughput' : view === 'decoder' ? 'Measured AAC decoder throughput' : 'Measured AAC encoder throughput'">
+  <div v-if="view !== 'quality' && view !== 'profiles'" :class="['resource-cards', { 'resource-cards--single': view !== 'speed' }]" :aria-label="view === 'speed' ? 'Measured AAC encoder and decoder throughput' : view === 'decoder' ? 'Measured AAC decoder throughput' : 'Measured AAC encoder throughput'">
     <article v-for="card in cards" :key="card.metric.title" class="metric-card">
       <div class="metric-heading"><i :class="`fa-solid fa-${card.metric.icon}`" aria-hidden="true"></i><h3>{{ card.metric.title }}</h3></div>
       <div class="metric-value">{{ card.metric.value }} <span>{{ card.metric.unit }}</span></div>
@@ -235,12 +224,18 @@ const displayScore = (score: number | null) => score === null ? '—' : score.to
   </div>
 
   <figure v-else class="quality-chart" aria-labelledby="quality-chart-caption">
-    <figcaption id="quality-chart-caption">48 kHz stereo · average objective MOS across 16–320 kbps · higher is better</figcaption>
+    <figcaption id="quality-chart-caption">{{ view === 'profiles' ? 'FAAC by AAC profile, and Opus · ' : '' }}48 kHz stereo · average objective MOS across 16–320 kbps · higher is better</figcaption>
 
-    <p class="chart-hint"><i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i> Drag the cyan marker to compare encoders at any bitrate</p>
+    <div v-if="view === 'quality'" class="group-toggle" role="group" aria-label="AAC formats to compare">
+      <button type="button" :aria-pressed="group === 'aac'" @click="group = 'aac'">AAC-LC and HE-AAC v1</button>
+      <button type="button" :aria-pressed="group === 'xhe'" @click="group = 'xhe'">xHE-AAC</button>
+    </div>
+    <p v-if="view === 'quality'" class="chart-note group-note">{{ group === 'aac' ? 'What a default FAAC build gives you. Any player with HE-AAC support can play it.' : 'Needs a FAAC build with encoder-usac, and players that decode xHE-AAC. Points show where an encoder has only a few bitrates.' }}</p>
+
+    <p class="chart-hint"><i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i> Drag the cyan marker to compare {{ view === 'profiles' ? 'profiles and Opus' : 'encoders' }} at any bitrate</p>
 
     <ul class="series-legend">
-      <li v-for="series in plottedSeries" :key="series.name">
+      <li v-for="series in qualitySeries" :key="series.name">
         <span class="legend-swatch" :style="{ background: series.dash ? `repeating-linear-gradient(90deg, ${series.color} 0 5px, transparent 5px 9px)` : series.color }"></span>
         {{ series.name }}
       </li>
@@ -258,8 +253,8 @@ const displayScore = (score: number | null) => score === null ? '—' : score.to
         <rect class="zoom-region" :x="xFor(rates[Math.max(0, selectedIndex - 2)])" :y="chart.top" :width="xFor(rates[Math.min(rates.length - 1, selectedIndex + 2)]) - xFor(rates[Math.max(0, selectedIndex - 2)])" :height="plotHeight" />
       </g>
       <g v-for="series in plottedSeries" :key="series.name" :style="{ color: series.color }" aria-hidden="true" pointer-events="none">
-        <polyline :points="linePoints(series.values)" fill="none" stroke="currentColor" :stroke-width="series.name === 'FAAC' ? 3 : 1.75" :stroke-dasharray="series.dash || undefined" stroke-linejoin="round" stroke-linecap="round" :opacity="series.name === 'FAAC' ? 1 : 0.85" />
-        <circle v-for="(value, index) in series.values" :key="index" v-show="value !== null && index === selectedIndex" :cx="xFor(rates[index])" :cy="value === null ? 0 : yFor(value)" r="4.5" fill="currentColor" stroke="var(--vp-c-bg)" stroke-width="1.5" />
+        <polyline :points="linePoints(series.values)" fill="none" stroke="currentColor" :stroke-width="series.name === 'FAAC' ? 3 : 2" :stroke-dasharray="series.dash || undefined" stroke-linejoin="round" stroke-linecap="round" :opacity="series.name === 'FAAC' ? 1 : 0.85" />
+        <circle v-for="(value, index) in series.values" :key="index" v-show="value !== null && (index === selectedIndex || isolated(series.values, index))" :cx="xFor(rates[index])" :cy="value === null ? 0 : yFor(value)" r="4.5" fill="currentColor" stroke="var(--vp-c-bg)" stroke-width="1.5" />
       </g>
       <g aria-hidden="true" pointer-events="none">
         <line class="cursor-line" :x1="xFor(selectedRate)" :x2="xFor(selectedRate)" :y1="chart.top" :y2="chart.top + plotHeight" />
@@ -283,7 +278,7 @@ const displayScore = (score: number | null) => score === null ? '—' : score.to
             <line class="cursor-line" :x1="zoom.x(selectedRate)" :x2="zoom.x(selectedRate)" :y1="zoom.g.top" :y2="zoom.g.height - zoom.g.bottom" />
           </g>
           <g v-for="series in plottedSeries" :key="series.name" :style="{ color: series.color }">
-            <polyline :points="zoomPoints(series.values)" fill="none" stroke="currentColor" :stroke-width="series.name === 'FAAC' ? 3 : 1.75" :stroke-dasharray="series.dash || undefined" stroke-linejoin="round" stroke-linecap="round" :opacity="series.name === 'FAAC' ? 1 : 0.85" />
+            <polyline :points="zoomPoints(series.values)" fill="none" stroke="currentColor" :stroke-width="series.name === 'FAAC' ? 3 : 2" :stroke-dasharray="series.dash || undefined" stroke-linejoin="round" stroke-linecap="round" :opacity="series.name === 'FAAC' ? 1 : 0.85" />
             <template v-for="i in zoom.indices" :key="i">
               <circle v-if="series.values[i] !== null" :cx="zoom.x(rates[i])" :cy="zoom.y(series.values[i] as number)" :r="i === selectedIndex ? 4.5 : 3" fill="currentColor" stroke="var(--vp-c-bg)" stroke-width="1.5">
                 <title>{{ series.name }} · {{ rates[i] }} kbps: {{ displayScore(series.values[i]) }} MOS</title>
@@ -301,13 +296,14 @@ const displayScore = (score: number | null) => score === null ? '—' : score.to
             <div class="resource-track bar-track" aria-hidden="true"><div :style="{ width: `${bar.pct}%`, background: bar.color }"></div></div>
           </div>
         </div>
-        <p class="chart-note">Parentheses show the gap to FAAC. Near the top of the scale, compare the numbers rather than bar lengths.</p>
+        <p class="chart-note"><template v-if="view === 'quality'">Parentheses show the gap to FAAC. </template>Near the top of the scale, compare the numbers rather than bar lengths.</p>
       </div>
     </div>
 
     <p class="chart-note">
-      Each encoder is shown at its higher-scoring profile for that bitrate, so points may mix profiles.
-      Bitrates are requested targets, not matched actual payload rates. Scores are model estimates, not listening-test results.
+      <template v-if="view === 'quality' && group === 'aac'">Each encoder is shown at its higher-scoring profile for that bitrate, so lines can mix profiles. FFmpeg used 37 kbps for the 16 and 24 kbps targets and overshot 32 by 17%.</template>
+      <template v-if="view === 'profiles'">Opus is libopus 1.5.2 with variable bitrate, set to average each bitrate shown. </template>
+      Bitrates are requested targets. Scores are model estimates, not listening-test results.
     </p>
 
   </figure>
@@ -332,6 +328,10 @@ const displayScore = (score: number | null) => score === null ? '—' : score.to
 .metric-card .metric-note { margin: 22px 0 0; color: var(--vp-c-text-3); font-size: 12px; line-height: 18px; }
 
 .quality-chart { margin: 24px 0; }
+.group-toggle { display: inline-flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; }
+.group-toggle button { padding: 6px 14px; border: 1px solid var(--vp-c-divider); border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--vp-c-text-2); }
+.group-toggle button[aria-pressed="true"] { border-color: var(--audio-icon-cyan); color: var(--audio-icon-cyan); }
+.quality-chart .group-note { margin: 10px 0 0; }
 .bar-track { height: 12px; }
 .draggable { cursor: ew-resize; touch-action: pan-y; user-select: none; outline-offset: 4px; }
 .draggable.dragging { cursor: grabbing; }
@@ -349,7 +349,7 @@ const displayScore = (score: number | null) => score === null ? '—' : score.to
 .is-faac .resource-label span { font-weight: 700; }
 .quality-chart figcaption { font-weight: 600; font-size: 17px; }
 .series-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 16px 0 4px; padding: 0; list-style: none; font-size: 12px; color: var(--vp-c-text-2); }
-.series-legend li { display: flex; align-items: center; gap: 7px; }
+.series-legend li { display: flex; align-items: center; gap: 7px; margin: 0; }
 .legend-swatch { display: inline-block; width: 20px; height: 3px; border-radius: 2px; }
 .quality-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .axis-label { fill: var(--vp-c-text-3); font-size: 10px; font-variant-numeric: tabular-nums; }
