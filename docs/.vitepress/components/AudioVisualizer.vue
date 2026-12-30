@@ -134,7 +134,7 @@ const barScales = ref([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
 const animatedHeights = ref([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
 const isInteractive = ref(false)
 const isPaused = ref(false)
-const activeFreqTag = ref('AAC-LC · HE-AAC v1/v2')
+const activeFreqTag = ref('AAC-LC · HE-AAC · xHE-AAC')
 const waveYScale = ref(1)
 
 let animFrameId = null
@@ -320,7 +320,7 @@ function handlePointerMove(e) {
 
   // Highlight codec features based on interaction
   const codecFeatures = [
-    'AAC-LC · HE-AAC v1/v2',
+    'AAC-LC · HE-AAC · xHE-AAC',
     'VBR · ABR · CBR',
     'FAAR RESAMPLER',
     'FAAM MP4 MUXER',
@@ -351,7 +351,7 @@ function handleTouchEnd() {
 
 function handlePointerLeave() {
   isInteractive.value = false
-  activeFreqTag.value = 'AAC-LC & HE-AAC'
+  activeFreqTag.value = 'AAC-LC · HE-AAC · xHE-AAC'
   waveYScale.value = 1
   barScales.value = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   scheduleAnimationFrame()

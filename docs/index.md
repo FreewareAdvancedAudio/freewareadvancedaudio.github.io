@@ -2,11 +2,11 @@
 layout: home
 title: "FAAC & FAAD: Dependency-Free AAC Encoder and Decoder in C"
 titleTemplate: false
-description: "FAAC is an LGPL AAC encoder, decoder, resampler and MP4 muxer in dependency-free C. Faster than FDK-AAC in published tests, and real time on ESP32. Try it in your browser."
+description: "FAAC and FAAD encode and decode AAC-LC, HE-AAC and xHE-AAC in dependency-free LGPL C. Faster than FDK-AAC in published tests, and real time on ESP32."
 hero:
   name: "Freeware Advanced Audio"
   text: "Fast, compact AAC encoding and decoding in C"
-  tagline: "FAAC encoding and FAAD decoding for embedded devices, media applications, and listeners who want to hear the difference."
+  tagline: "FAAC encodes and FAAD decodes AAC-LC, HE-AAC and xHE-AAC, from microcontrollers to desktops."
   image:
     alt: "Freeware Advanced Audio visualizer"
   actions:
@@ -22,12 +22,12 @@ hero:
 features:
   - icon: "<i class=\"fa-solid fa-bolt feature-icon feature-icon--cyan\" aria-hidden=\"true\"></i>"
     title: "Fast encoding"
-    details: "Faster aggregate encoding than every compared encoder in published testing, and real time on the ESP32 and ESP32-S3."
+    details: "Faster than every compared encoder in every AAC profile in published testing, and real time on the ESP32 and ESP32-S3."
     link: "/docs/aac-benchmark"
     linkText: "Compare encoding speed"
   - icon: "<i class=\"fa-solid fa-sliders feature-icon feature-icon--blue\" aria-hidden=\"true\"></i>"
     title: "Build only what you need"
-    details: "Switch off HE-AAC, DAB, DRC, or extra channels at build time. On ESP32 the decoder builds from 29 KB and the encoder from 37 KB of flash."
+    details: "Switch off HE-AAC, xHE-AAC, DAB, DRC, or channels at build time; on ESP32 the decoder builds from 30 KB of flash."
     link: "/docs/esp32-aac#trim-the-build"
     linkText: "See build options"
   - icon: "<i class=\"fa-solid fa-headphones feature-icon feature-icon--violet\" aria-hidden=\"true\"></i>"
@@ -50,31 +50,25 @@ features:
 
 <BenchmarkShowcase view="speed" />
 
-FAAC encodes 3.9× faster than FDK-AAC, and FAAD3 decodes 2.5× faster. FAAD3 also ties the top overall MOS.
-
-**Benchmark snapshot · November 18, 2026 · MacBook Pro M1, 32 GB.** Encoder and decoder figures come from the same generated leaderboard. Results depend on the tested builds and hardware. See the [benchmark results and tested versions](/docs/aac-benchmark).
+The lead is wider in HE-AAC v1, where FAAC encodes 7.7× as fast as FDK-AAC. FAAD3 also played every test file correctly. We ran these tests ourselves, on a FAAC 3.2 pre-release and a MacBook Pro (M1 Pro) in December 2026: see the [benchmark results and tested versions](/docs/aac-benchmark).
 
 ### Build only what you need {data-icon="sliders"}
 
-Every feature is a build option: HE-AAC (SBR), HE-AAC v2 (PS), DAB frames, dynamic range control, and channel count. Switch off what you don't use and the flash cost drops with it. See [Trim the build](/docs/esp32-aac#trim-the-build) for every switch. In the default build, FAAC and FAAD3 together are under a third of the size of FDK-AAC ([whole-library comparison](/docs/aac-benchmark#aac-library-size-faac-and-faad3-vs-fdk-aac)).
+HE-AAC, xHE-AAC, DAB frames, dynamic range control and channel count are all [build options](/docs/esp32-aac#trim-the-build). With every AAC profile built in, FAAC and FAAD3 together are still about a third smaller than FDK-AAC ([whole-library comparison](/docs/aac-benchmark#aac-library-size-faac-and-faad3-vs-fdk-aac)).
 
 <Esp32Showcase view="build" />
 
-## AAC-LC and HE-AAC. Faster than real time. On an ESP32. {data-icon="microchip"}
+## AAC-LC, HE-AAC and xHE-AAC. Faster than real time. On an ESP32. {data-icon="microchip"}
 
-The same FAAC and FAAD libraries that lead on powerful machines also run in real time on the ESP32-S3 and the original ESP32. Even the original ESP32, without PSRAM, decodes AAC-LC and HE-AAC v1 in real time.
+The same libraries stream music, record audio and send speech at 16 kbps on an ESP32-S3 or an original ESP32, without PSRAM.
 
 <Esp32Showcase view="home" />
 
-[Read AAC on ESP32](/docs/esp32-aac) for the encoding, decoding, and hardware details.
+[Pick a board, profile and build for AAC on ESP32](/docs/esp32-aac).
 
 ## Hear FAAC with your own music {data-icon="headphones"}
 
-Try FAAC with familiar tracks and choose the settings that work for you. The browser converter needs no installation or uploads.
-
-[Drop your own music into the converter](/playground), choose a bitrate, and listen. For a closer comparison, the [listening guide](/docs/listening) walks through a controlled test. Your feedback helps us understand what works well and what still needs attention.
-
-For measured quality results, see the [AAC benchmark results](/docs/aac-benchmark). Objective scores complement listening, and results depend on the tested builds and hardware.
+[Drop your own music into the converter](/playground), choose a bitrate, and listen. It runs in your browser: nothing to install, nothing uploaded. For a closer comparison, the [listening guide](/docs/listening) walks through a controlled test.
 
 ## Choose your starting point {data-icon="compass"}
 
@@ -84,11 +78,9 @@ For measured quality results, see the [AAC benchmark results](/docs/aac-benchmar
 | Play or decode existing AAC files | [FAAD decoder guide](/docs/faad) and [libfaad API reference](/docs/libfaad) |
 | Mux, demux, or tag MP4/M4A files | [FAAM guide](/docs/faam), [libfaam C API](/docs/libfaam), and [faam(1)](/docs/faam-cli) |
 | Convert audio sample rates | [FAAR guide](/docs/faar), [libfaar C API](/docs/libfaar), and [faar(1)](/docs/faar-cli) |
+| Get the best sound at 16–48 kbps | [Encode xHE-AAC](/docs/faac#encode-xhe-aac), and check which [players support it](/docs/comparison#opus-xhe-aac-and-other-alternatives) |
 | Choose an encoder or decoder for your application | [Implementation selection guide](/docs/comparison), including hardware, profiles, and licensing |
-| Compare speed, quality, and build size | [AAC benchmark results](/docs/aac-benchmark) |
 | Run AAC encoding or decoding on a microcontroller | [AAC on ESP32](/docs/esp32-aac) |
-| Fit AAC in a flash budget | [Trim the build](/docs/esp32-aac#trim-the-build) |
-| Hear FAAC with your own music | [Browser converter](/playground), with an optional [listening guide](/docs/listening) |
 
 ## Where FAAC and FAAD are used {data-icon="layer-group"}
 
