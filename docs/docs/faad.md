@@ -1,6 +1,6 @@
 ---
 title: FAAD AAC Decoder Library Overview
-description: FAAD3 is an LGPL v2.1+ C11 AAC decoder for AAC-LC and HE-AAC. Explore build-dependent HE-AAC v2 support, library and CLI use, and migration from FAAD2.
+description: FAAD3 is an LGPL v2.1+ C11 AAC decoder for AAC-LC, HE-AAC v1 and v2, and xHE-AAC. Explore supported streams, library and CLI use, and migration from FAAD2.
 ---
 
 # FAAD AAC Decoder and C Library
@@ -13,7 +13,22 @@ FAAD3 (this library) is **LGPL v2.1+**. Legacy FAAD2, which most package manager
 
 ## AAC decoding capabilities
 
-FAAD supports **AAC-LC**, **HE-AAC v1**, and **HE-AAC v2 Parametric Stereo** when enabled in the build; it does not support xHE-AAC. The library decodes AAC frames supplied by the application and returns PCM, while the command-line tool handles file conversion, including supported container input. See the [supported streams and build requirements](/docs/libfaad#supported-streams) for details.
+FAAD supports **AAC-LC**, **HE-AAC v1**, **HE-AAC v2 Parametric Stereo**, and **xHE-AAC (USAC)** in its default build; any extension can be turned off at build time. The library decodes AAC frames supplied by the application and returns PCM, while the command-line tool handles file conversion, including supported container input. In xHE-AAC it plays speech mode, normalizes loudness and applies dynamic range control on request.
+
+```sh
+# Convert to WAV
+faad -o out.wav in.m4a
+
+# Even out loud and quiet parts for late-night listening
+faad --drc-effect night -o out.wav in.m4a
+
+# Mix 5.1 or 7.1 down to stereo
+faad -d stereo -o out.wav surround.m4a
+```
+
+`--drc-effect` needs a file that carries DRC data, such as one from `faac --drc`.
+
+See the [supported streams and build requirements](/docs/libfaad#supported-streams) for details.
 
 ## Choose how to use FAAD
 

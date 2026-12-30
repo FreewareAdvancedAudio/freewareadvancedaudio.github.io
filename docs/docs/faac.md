@@ -1,6 +1,6 @@
 ---
 title: FAAC AAC Encoder Library Overview
-description: FAAC is an LGPL v2.1+ C AAC encoder for AAC-LC, HE-AAC v1, and build-dependent HE-AAC v2. Explore its library and CLI, supported output, and benchmark results.
+description: FAAC is an LGPL v2.1+ AAC encoder in C for AAC-LC and HE-AAC v1, with HE-AAC v2 and xHE-AAC as build options. Library and CLI, supported output, benchmarks.
 ---
 
 # FAAC AAC Encoder and C Library
@@ -9,7 +9,38 @@ description: FAAC is an LGPL v2.1+ C AAC encoder for AAC-LC, HE-AAC v1, and buil
 
 ## AAC encoding capabilities
 
-FAAC supports **AAC-LC** and **HE-AAC v1** encoding, and **HE-AAC v2** (SBR plus Parametric Stereo) when built with `encoder-ps`. HE-AAC v2 takes stereo input at 32 kHz or above. The library accepts PCM and returns AAC access units for an application to mux into its chosen container. The command-line tool supports common AAC file-conversion workflows, including M4A output. FAAC does not encode xHE-AAC.
+| Profile | Build | Input | Good for |
+| :--- | :--- | :--- | :--- |
+| **AAC-LC** | Default | Mono to 7.1 and 5.1.2 | Music from 128 kbps; plays anywhere |
+| **HE-AAC v1** | Default | Mono to 7.1 | Stereo at 24–96 kbps |
+| **HE-AAC v2** (SBR plus Parametric Stereo) | `-Dencoder-ps=true` | Stereo, 32 kHz and up | Stereo at about 16 kbps |
+| **xHE-AAC (USAC)** | `-Dencoder-usac=true` | Mono and stereo | Speech and music at the lowest bitrates |
+
+FAAC picks between AAC-LC and HE-AAC v1 by itself. You ask for the other two. The library accepts PCM and returns AAC access units for an application to mux into its container. The `faac` tool converts files and writes M4A.
+
+### Encode xHE-AAC {#encode-xhe-aac}
+
+xHE-AAC sounds better than HE-AAC at low bitrates, and has a speech mode for mono voice. It is not in the default build:
+
+```sh
+meson setup build -Dencoder-usac=true
+meson compile -C build
+
+# Stereo music at 32 kbps
+./build/frontend/faac --profile xhe-aac -b 32 -o music.m4a music.wav
+
+# Mono speech at 16 kbps; use 16 or 24 kHz input to get the speech mode
+./build/frontend/faac --profile xhe-aac -b 16 -o speech.m4a speech.wav
+```
+
+Before you use it:
+
+- **Players:** `faad`, Apple's decoder and FDK-AAC play it. FFmpeg 9.1 does not play the speech mode, so use AAC-LC or HE-AAC v1 for speech if your listeners' players rely on it.
+- **Output:** MP4 or raw frames only. ADTS (`.aac`) cannot carry it.
+- **Patents:** products may need a [license](/docs/comparison#patent-status-by-aac-profile).
+- **Loudness:** `--drc music` or `--drc speech` stores the loudness and lets players even it out.
+
+See [how it scores](/docs/aac-benchmark#xhe-aac-quality) against HE-AAC and other xHE-AAC encoders.
 
 ## Choose how to use FAAC
 

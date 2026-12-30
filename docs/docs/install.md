@@ -5,31 +5,23 @@ description: "Install the FAAC encoder and FAAD decoder from packages or build F
 
 # Installation Guide
 
-Get **FAAC** for AAC encoding and **FAAD** for AAC decoding. Choose a platform below or build from source.
+One source tree builds everything: the FAAC encoder, FAAD decoder, FAAM MP4 muxer and FAAR resampler, as libraries and command-line tools. FAAC 3.2 is the latest release.
+
+Many package managers still ship older versions, so [check which one you got](#which-version-did-i-get).
 
 ## Windows {data-icon="windows"}
 
-Download the Windows release packages from the [releases page](https://github.com/FreewareAdvancedAudio/faac/releases).
+Download a build from the [releases page](https://github.com/FreewareAdvancedAudio/faac/releases).
 
 ## macOS (Homebrew) {data-icon="apple"}
 
-Install using Homebrew on macOS:
-
 ```bash
-# Install the current FAAC 3.0 suite (encoder, decoder, MP4 tools and CLIs)
 brew install faac
-
-# Install the legacy FAAD2 compatibility shim (GPL v2+, for reverse dependencies)
-brew install faad2
 ```
 
-`faac` is the full FAAC 3.0 suite (libfaac, libfaad3, libfaam, libfaar, and the `faac`, `faad`, `faam` and `faar` tools). `faad2` is the GPL v2+ compatibility shim; for new projects use `faac` (LGPL v2.1+). See [Which version did I get?](#which-version-did-i-get).
-
----
+This installs all four libraries and tools. `brew install faad2` is only for programs that still need the old FAAD2 API.
 
 ## Linux Package Managers {data-icon="linux"}
-
-Where available in your configured repositories, install using your system package manager:
 
 ### Debian / Ubuntu
 ```bash
@@ -47,28 +39,20 @@ sudo dnf install faac faad2
 sudo pacman -S faac faad2
 ```
 
----
-
 ## Which version did I get? {data-icon="scale-balanced"}
 
-Package managers mostly ship the older FAAD2 decoder, not the current FAAD3 library. This project no longer supports FAAD2; use FAAD3 from FAAC 3.0 for fixes and the LGPL license.
+The encoder prints its version with `faac -h`. For the decoder, the license and API depend on what your package manager ships:
 
 | Decoder | License | API | How to tell |
 | :--- | :--- | :--- | :--- |
-| FAAD2 (legacy, no longer supported; `faad2` packages) | GPL v2+ | `NeAACDec*` in `neaacdec.h` or `faad.h` | `pkg-config --modversion faad2` prints a version |
-| FAAD2 compatibility shim (GPL v2+, delegates to FAAD3) | GPL v2+ | `NeAACDec*` in `neaacdec.h` or `faad.h` | `faad2` also reports a FAAD2 version, so check `pkg-config --list-all`: the shim's description reads "FAAD2 compatibility shim over libfaad3" |
-| FAAD3 (current, part of FAAC 3.0) | LGPL v2.1+ | `faad_*` in `faad3.h` | `pkg-config --modversion faad3` prints a version |
+| **FAAD3** (current) | LGPL v2.1+ | `faad_*` in `faad3.h` | `pkg-config --modversion faad3` prints a version |
+| **FAAD2** (no longer supported) | GPL v2+ | `NeAACDec*` in `neaacdec.h` or `faad.h` | `pkg-config --modversion faad2` prints a version |
+| **FAAD2 compatibility shim** (runs on FAAD3) | GPL v2+ | Same as FAAD2 | As FAAD2, but `pkg-config --list-all` describes it as "FAAD2 compatibility shim over libfaad3" |
 
-Packagers and maintainers moving off FAAD2: see the [migration guide](/docs/faad#moving-from-faad2).
-
-FAAC 3.1.2 is the latest release and includes FAAD3, FAAM and FAAR. For closed-source linking, use FAAC 2.0 or later and FAAD3. See [software licenses](/docs/comparison#software-licenses-and-patent-rights).
+- **Linking from closed-source code:** use FAAC 2.0 or later, and FAAD3. See [software licenses](/docs/comparison#software-licenses-and-patent-rights).
+- **Moving off FAAD2:** see the [migration guide](/docs/faad#moving-from-faad2).
 
 ## Build the current libraries and tools from source {data-icon="code"}
-
-For developers who need to build the current libraries and command-line tools, use the source repository. Some operating-system packages still provide the legacy FAAD2 decoder rather than the current FAAD API; see [software licenses](/docs/comparison#software-licenses-and-patent-rights) for details.
-
-Current combined source for FAAC, FAAD, FAAM and FAAR:
-- **FAAC, FAAD, FAAM and FAAR Source**: [github.com/FreewareAdvancedAudio/faac](https://github.com/FreewareAdvancedAudio/faac)
 
 ### Building the libraries and tools (Meson / Ninja)
 
@@ -76,18 +60,21 @@ Current combined source for FAAC, FAAD, FAAM and FAAR:
 git clone https://github.com/FreewareAdvancedAudio/faac.git
 cd faac
 
-meson setup build -Dencoder=true -Ddecoder=true
+meson setup build
 meson compile -C build
 sudo meson install -C build
 ```
 
-Use `-Dencoder=false` or `-Ddecoder=false` to leave out the encoder or decoder. `libfaam` and `libfaar` are always built; `-Dfrontend=false` omits the command-line tools.
+The defaults decode every supported profile, but encode only AAC-LC and HE-AAC v1. Add options to the `meson setup` line to change that:
 
-### Documentation
+| Option | Effect |
+| :--- | :--- |
+| `-Dencoder-usac=true` | Adds [xHE-AAC encoding](/docs/faac#encode-xhe-aac) |
+| `-Dencoder-ps=true` | Adds HE-AAC v2 encoding |
+| `-Dencoder=false` or `-Ddecoder=false` | Leaves out the encoder or the decoder |
+| `-Dfrontend=false` | Leaves out the command-line tools |
 
-| Library or tool | Guide | CLI manual |
-| :--- | :--- | :--- |
-| FAAC AAC encoder | [FAAC guide](/docs/faac), [libfaac C API](/docs/libfaac) | [faac(1)](/docs/faac-cli) |
-| FAAD AAC decoder | [FAAD guide](/docs/faad), [libfaad C API](/docs/libfaad) | [faad(1)](/docs/faad-cli) |
-| FAAM MP4 muxer/demuxer | [FAAM guide](/docs/faam), [libfaam C API](/docs/libfaam) | [faam(1)](/docs/faam-cli) |
-| FAAR sample rate converter | [FAAR guide](/docs/faar), [libfaar C API](/docs/libfaar) | [faar(1)](/docs/faar-cli) |
+- **ESP32 and other microcontrollers:** [build for ESP-IDF](/docs/esp32-aac#start-building), without Meson.
+- **Your own CMake project:** see [building libfaac with CMake](/docs/libfaac#building-with-cmake).
+
+**Next:** the [`faac`](/docs/faac-cli) and [`faad`](/docs/faad-cli) manuals, or the C APIs for [encoding](/docs/libfaac) and [decoding](/docs/libfaad).

@@ -6,8 +6,8 @@ Website and documentation for **FAAC**, an LGPL-licensed, dependency-free AAC en
 
 ## Highlights & Features
 
-- **FAAC (Encoder)**: Cleanroom LGPL v2.1+ C11/C99 rewrite free of ISO reference code. Supports AAC-LC and HE-AAC v1 with VBR, ABR and CBR rate control.
-- **FAAD (Decoder)**: C11 decoder for AAC-LC and HE-AAC v1/v2, with optional multichannel support. Licensed under LGPL v2.1+.
+- **FAAC (Encoder)**: Cleanroom LGPL v2.1+ C11/C99 rewrite free of ISO reference code. Supports AAC-LC and HE-AAC v1, and HE-AAC v2 and xHE-AAC as build options, with VBR, ABR and CBR rate control.
+- **FAAD (Decoder)**: C11 decoder for AAC-LC, HE-AAC v1/v2 and xHE-AAC, with optional multichannel support. Licensed under LGPL v2.1+.
 - **FAAM (Muxer/Demuxer)**: C11 MP4/M4A/M4B muxer, demuxer, and tag editor for AAC audio and H.264/H.265 video. Licensed under LGPL v2.1+.
 - **FAAR (Resampler)**: C11 sample rate converter for interleaved float PCM, with Fast, Good, and High quality profiles. Licensed under LGPL v2.1+.
 - **Interactive Audio Playground**: Live in-browser FAAC encoding powered by a C library cross-compiled to WebAssembly; input decoding uses browser audio support. An opt-in demo song (from the `faac-media` submodule) is available.
