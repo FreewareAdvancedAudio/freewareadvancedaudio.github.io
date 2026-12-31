@@ -18,10 +18,10 @@ description: "FAAC and FAAD3 benchmarked against FDK-AAC, Apple, FFmpeg, exhale 
 
 **Who ran this:** the FAAC project, with its own [benchmark suite](https://github.com/nschimme/faac-benchmark). Read the results with that in mind.
 
-- **Build:** a FAAC 3.2 pre-release, on a MacBook Pro (M1 Pro), December 2026.
+- **Build:** FAAC 3.2, on a MacBook Pro (M1 Pro, 10 cores, 32 GB) with macOS 27.2.1, December 2026.
 - **Options:** HE-AAC v2 and xHE-AAC encoding were turned on (`encoder-ps`, `encoder-usac`). A default build encodes AAC-LC and HE-AAC v1.
 - **Scores:** MOS from 1.0 (poor) to 5.0 (transparent), estimated by software. They are not listening tests.
-- **Full data:** the [3.2 leaderboard](https://gist.github.com/nschimme/ff82cd1ae75c9d4d8f9be5f3a287f070).
+- **Full data:** the [3.2 leaderboard](https://github.com/nschimme/faac-benchmark/discussions/142).
 
 ## AAC encoder quality: FAAC vs FDK-AAC, Apple AAC, FFmpeg, and Ittiam {#aac-encoder-quality data-icon="chart-line"}
 
@@ -61,8 +61,9 @@ xHE-AAC gains most at low bitrates and almost nothing from 160 kbps up. Average 
 
 Where others do better:
 
-- **exhale** leads on mono speech (4.191 against 4.153 at 16 kHz and 20 kbps) and on 32 kHz stereo at 48 and 64 kbps. It has presets instead of exact bitrates.
+- **exhale** leads on mono speech (4.191 against 4.155 at 16 kHz and 20 kbps) and on 32 kHz stereo at 48 and 64 kbps. It has presets instead of exact bitrates.
 - **FDK (Android)** has less pre-echo on sharp attacks, although its average scores are lower.
+- **Against our own profiles**, FAAC's xHE-AAC keeps the stereo image closest to the original at every bitrate. AAC-LC has less pre-echo at most bitrates.
 
 See [how to encode xHE-AAC](/docs/faac#encode-xhe-aac), and [what players and patents mean for you](/docs/comparison#opus-xhe-aac-and-other-alternatives).
 
@@ -123,17 +124,17 @@ Code and constant data of the whole library, with every profile it supports:
 
 | Library | Size | Includes |
 | :--- | ---: | :--- |
-| FAAC + FAAD3 | 622 KB (266 + 356) | AAC-LC, HE-AAC v1 and v2, xHE-AAC, both ways |
+| FAAC + FAAD3 | 595 KB (239 + 356) | AAC-LC, HE-AAC v1 and v2, xHE-AAC, both ways |
 | FDK-AAC | 940.5 KB | Encoder and decoder; no xHE-AAC encoder |
 | FFmpeg AAC | 393.6 KB (154.5 + 239.1) | AAC-LC encoder; AAC decoder |
 | Ittiam AAC | about 3.7 MB (1.8 + 1.9) | Encoder and decoder |
 | exhale | 195.0 KB | xHE-AAC encoder only |
 | Helix AAC | 120.4 KB | AAC-LC and HE-AAC v1 decoder only |
 
-FAAC and FAAD3 together are about a third smaller than FDK-AAC, and xHE-AAC is more than half of that size. Without it, on Linux arm64 with GCC:
+FAAC and FAAD3 together are over a third smaller than FDK-AAC, and xHE-AAC is more than half of that size. Without it, on Linux arm64 with GCC 13:
 
-- **Encoder:** about 96 KB instead of 257 KB. Leaving it out is the default.
-- **Decoder:** about 203 KB instead of 404 KB, with `-Ddecoder-usac=false`.
+- **Encoder:** about 100 KB instead of 231 KB. Leaving it out is the default.
+- **Decoder:** about 144 KB instead of 341 KB, with `-Ddecoder-usac=false`.
 
 You can also leave out HE-AAC, DAB or DRC. On an ESP32-S3 that brings the decoder [down to tens of kilobytes](/docs/esp32-aac#trim-the-build). Apple's codec is part of the operating system and has no comparable size.
 
@@ -150,7 +151,7 @@ These figures are for one machine. Measure your own build on your target device.
 
 | Implementation | Version | Tested as |
 | :--- | :--- | :--- |
-| FAAC / FAAD3 | 3.2 pre-release, with `encoder-ps` and `encoder-usac` | Encoder / decoder |
+| FAAC / FAAD3 | 3.2, with `encoder-ps` and `encoder-usac` | Encoder / decoder |
 | FDK-AAC | fdkaac 1.0.9 (encoder), FDK AAC 2.0.0 (decoder) | Encoder / decoder |
 | FDK (Android) | AOSP, August 2026 | xHE-AAC encoder |
 | Apple AAC | 27.2.1 | Encoder / decoder |
@@ -159,6 +160,6 @@ These figures are for one machine. Measure your own build on your target device.
 | exhale | 1.2.2 | xHE-AAC encoder |
 | Helix AAC | 1.0 | Decoder |
 
-FAAC was measured on December 30, 2026, the other encoders on December 28. FAAC, FDK-AAC and FFmpeg completed all 30 scenarios, Apple 29, and Ittiam and FDK (Android) 28 each, without 5.1. exhale completed 21.
+FAAC was measured on December 30 and 31, 2026, shortly before the release, and the other encoders on December 28. The released code gave the same audio in our checks. FAAC, FDK-AAC and FFmpeg completed all 30 scenarios, Apple 29, and Ittiam and FDK (Android) 28 each, without 5.1. exhale completed 21.
 
 **Next:** [choose an encoder or decoder](/docs/comparison), or [test audible quality](/docs/listening).

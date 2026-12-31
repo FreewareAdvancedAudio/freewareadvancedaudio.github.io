@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const props = defineProps<{ view: 'resources' | 'decoder' | 'speed' | 'quality' | 'profiles' }>()
 
-// Published snapshot: leaderboard gist of a FAAC 3.2 pre-release build, 2026-12-30. Do not mix with local runs.
+// Published snapshot: the FAAC 3.2 leaderboard, 2026-12-31. Do not mix with local runs.
 // Speeds are per profile, on the clips every library with the profile handles. The cards show AAC-LC,
 // the one profile all of them share.
 const encoders = [

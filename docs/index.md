@@ -50,11 +50,11 @@ features:
 
 <BenchmarkShowcase view="speed" />
 
-The lead is wider in HE-AAC v1, where FAAC encodes 7.7× as fast as FDK-AAC. FAAD3 also played every test file correctly. We ran these tests ourselves, on a FAAC 3.2 pre-release and a MacBook Pro (M1 Pro) in December 2026: see the [benchmark results and tested versions](/docs/aac-benchmark).
+The lead is wider in HE-AAC v1, where FAAC encodes 7.7× as fast as FDK-AAC. FAAD3 also played every test file correctly. We ran these tests ourselves, with FAAC 3.2 on a MacBook Pro (M1 Pro) in December 2026: see the [benchmark results and tested versions](/docs/aac-benchmark).
 
 ### Build only what you need {data-icon="sliders"}
 
-HE-AAC, xHE-AAC, DAB frames, dynamic range control and channel count are all [build options](/docs/esp32-aac#trim-the-build). With every AAC profile built in, FAAC and FAAD3 together are still about a third smaller than FDK-AAC ([whole-library comparison](/docs/aac-benchmark#aac-library-size-faac-and-faad3-vs-fdk-aac)).
+HE-AAC, xHE-AAC, DAB frames, dynamic range control and channel count are all [build options](/docs/esp32-aac#trim-the-build). With every AAC profile built in, FAAC and FAAD3 together are still over a third smaller than FDK-AAC ([whole-library comparison](/docs/aac-benchmark#aac-library-size-faac-and-faad3-vs-fdk-aac)).
 
 <Esp32Showcase view="build" />
 

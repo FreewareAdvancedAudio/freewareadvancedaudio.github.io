@@ -8,23 +8,32 @@ ogImageAlt: "FAAC 3.2: open-source xHE-AAC encoder and decoder"
 
 # FAAC 3.2: open-source xHE-AAC encoder and decoder
 
-Six weeks ago, FAAC 3.0 shipped with a brand-new decoder. We're closing 2026 with the newest AAC profile, in both directions: FAAC 3.2 encodes and decodes xHE-AAC (also called USAC), the best AAC profile at low bitrates. It also fixes HE-AAC playback and cuts the encoder's memory use by up to half.
+Six weeks ago, FAAC 3.0 shipped with a brand-new decoder. We're closing 2026 with the newest AAC profile, in both directions: FAAC 3.2 encodes and decodes xHE-AAC (also called USAC), the best AAC profile at low bitrates. It also fixes two security issues and HE-AAC playback, and cuts the encoder's memory use by up to half.
 
 Upgrade if any of these apply to you:
 
+- **You open MP4 files from other people:** 3.2 fixes two [security advisories](#security-fixes) that affect 3.0 to 3.1.2.
 - You send speech or music at 16 to 48 kbps: xHE-AAC sounds better there than HE-AAC.
 - You play HE-AAC, especially radio: several streams sounded wrong, and damaged frames recover badly in 3.1.
 - You use `faac --drc`: 3.1 could make loud music far too loud.
 - You edit tags or chapters with `faam`: in some MP4 files (those whose `mdat` has size 0), 3.1 overwrote the audio.
 - You run on a microcontroller: the encoder needs less heap and under 3 KiB of stack.
-- You open MP4 or AAC files from other people: a crafted file could make some builds of libfaad read out of bounds.
 
 ## Before you upgrade
 
 - **`faac --drc` from a pipe needs `--drc-ref-level`.** It now measures the loudness of a file, which it cannot do on a pipe. Give the real level; players turn the volume up or down by it.
-- **xHE-AAC encoding is a build option**, `-Dencoder-usac=true`, and off by default. Decoding is on by default.
-- **libfaad is larger**, because it decodes xHE-AAC: about 404 KB instead of 203 KB on Linux arm64. `-Ddecoder-usac=false` leaves it out.
+- **xHE-AAC encoding is off by default, because the format is still [patented](#patents).** Build with `-Dencoder-usac=true` to turn it on; the Windows downloads do not have it. Decoding is on by default.
+- **libfaad is larger**, because it decodes xHE-AAC: about 341 KB instead of 150 KB on Linux arm64. `-Ddecoder-usac=false` leaves it out.
 - **`faad --adts` refuses 5.1.2 and 6.1**, which ADTS cannot carry. It used to label them as 5.1 and 3.0.
+
+## Security fixes
+
+Both issues affect 3.0 to 3.1.2 and need a crafted MP4 file. Update if you handle files that you did not make.
+
+- **Memory and CPU time in libfaam** ([GHSA-vr3r-hp3p-9h2p](https://github.com/FreewareAdvancedAudio/faac/security/advisories/GHSA-vr3r-hp3p-9h2p)): a file of about 1 KB could take 1.6 GB of memory, and one of 2 MB kept `faad` busy for many seconds. Programs that open MP4 files with libfaam are affected, too.
+- **Reading past a video sample in `faam demux`** ([GHSA-w2g2-vqh8-7c9r](https://github.com/FreewareAdvancedAudio/faac/security/advisories/GHSA-w2g2-vqh8-7c9r)): a crafted video track could make it read out of bounds, or write until the disk is full. The libraries are not affected.
+
+Thanks to [norvad0000](https://github.com/norvad0000), who found, reported and fixed both.
 
 ## xHE-AAC
 
@@ -46,7 +55,7 @@ Average objective score (MOS, 1 to 5) for 48 kHz stereo:
 | 128 kbps | 4.868 | 4.884 | +0.02 |
 
 - **Mono speech** at 20 to 32 kbps gains 0.14 to 0.29 over AAC-LC. xHE-AAC has a speech mode for it, which FAAC picks frame by frame.
-- **From 128 kbps up**, stay with AAC-LC. It sounds the same and plays anywhere.
+- **Higher bitrates:** the stereo image stays closer to the original, but the overall gain is small. From 128 kbps up we suggest AAC-LC, which plays anywhere.
 - **Speed:** 647× real time on an M1 Pro, against 53× for the encoder in Android and 23× for exhale. It also runs [in real time on an ESP32](/docs/esp32-aac#xhe-aac).
 
 These are computer estimates from our own [benchmark](/docs/aac-benchmark#xhe-aac-quality), not listening tests.

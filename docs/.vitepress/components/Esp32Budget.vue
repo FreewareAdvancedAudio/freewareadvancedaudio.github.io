@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-// Measured on the boards with FAAC 3.2 pre-releases, f58a8c8b and, for encoding xHE-AAC speech, e2c0e82f; see "Benchmark notes" on the ESP32 page.
+// Measured on the boards with FAAC 3.2; see "Benchmark notes" on the ESP32 page.
 // cpu: percent of one 240 MHz core. heap: peak KB. Pairs are [ESP32-S3, classic ESP32].
 // cpuFlash is the classic ESP32 with tables in flash; the S3 does not slow down.
 // stack: KB to give the task, above the measured use. build: the smallest one that has the profile.

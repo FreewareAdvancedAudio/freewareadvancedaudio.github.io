@@ -307,7 +307,7 @@ Yes. On the ESP32-S3, a two-channel build mixes 5.1 AAC-LC down to stereo at 6.2
 
 ## Benchmark notes
 
-- **Code:** a FAAC 3.2 pre-release (`f58a8c8b`), measured on December 30, 2026 with ESP-IDF 5.5.5, `-O2` and the settings under [Start building](#start-building). Encoding xHE-AAC speech, and the size of that encoder, are from a build one day newer.
+- **Code:** [FAAC 3.2](https://github.com/FreewareAdvancedAudio/faac/releases/tag/faac-3.2) (tag `faac-3.2`), with ESP-IDF 5.5.5, `-O2` and the settings under [Start building](#start-building). Measured in December 2026.
 - **Boards:** ESP32-S3 rev 0.2, ESP32-C6 rev 0.2 and classic ESP32 rev 1.0. Nothing else was running, not even Wi-Fi.
 - **Clips:** stereo AAC-LC at 128 kbps, HE-AAC v1 and xHE-AAC at 48 kbps, HE-AAC v2 at 32 kbps. Encoder clips on the classic ESP32 were 0.3 seconds long. The 5.1 clip was mixed from stereo, so real surround can be slower.
 - **RAM ranges** cover different bitrates and boards; the classic ESP32 needs the most to decode.

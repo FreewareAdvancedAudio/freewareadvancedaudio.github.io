@@ -39,7 +39,7 @@ const shownMetrics = computed(() => metrics
   .filter(m => (props.view === 'build') === (m.icon === 'sliders'))
   .map(m => m.icon === 'bolt' ? { ...m, rows: s3Rows.value } : m))
 
-// Times real time on an ESP32-S3, 48 kHz stereo music, FAAC 3.2 pre-release. Same runs as Esp32Budget.vue.
+// Times real time on an ESP32-S3, 48 kHz stereo music, FAAC 3.2. Same runs as Esp32Budget.vue.
 const speeds = [
   { profile: 'AAC-LC', decode: 12.2, encode: 5.0 },
   { profile: 'HE-AAC v1', decode: 5.1, encode: 5.2 },
